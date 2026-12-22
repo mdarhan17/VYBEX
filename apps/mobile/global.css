@@ -1,0 +1,6 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Text fields show focus with their own border or caret. */
+input:focus, textarea:focus { outline: none; }

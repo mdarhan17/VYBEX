@@ -1,0 +1,11 @@
+@font-face { font-family: 'Plus Jakarta Sans'; src: url('/PlusJakartaSans_500Medium.ttf'); font-weight: 400 600; font-display: swap; }
+@font-face { font-family: 'Plus Jakarta Sans'; src: url('/PlusJakartaSans_700Bold.ttf'); font-weight: 700 800; font-display: swap; }
+@tailwind base; @tailwind components; @tailwind utilities;
+body { @apply bg-bg text-white antialiased; color-scheme: dark; }
+:focus-visible { outline: 2px solid #22D3EE; outline-offset: 2px; }
+@layer components {
+  .btn { @apply inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-card px-3.5 text-sm font-bold hover:bg-line disabled:opacity-50; }
+  .btn-main { @apply bg-[#6D3FE0] hover:bg-[#7C4DF0]; } .btn-bad { @apply text-[#FF8080]; }
+  .input { @apply h-10 rounded-lg border border-line bg-surface px-3 text-sm placeholder:text-muted; }
+  th { @apply whitespace-nowrap px-3 py-2.5 text-left text-[13px] font-semibold text-muted; } td { @apply border-t border-line px-3 py-3 align-middle text-sm; }
+}

@@ -1,0 +1,30 @@
+{
+  "name": "vybex",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "infra:up": "docker compose up -d mongo redis",
+    "infra:down": "docker compose down",
+    "dev:server": "npm run dev -w @vybex/server",
+    "dev:mobile": "npm run start -w @vybex/mobile",
+    "dev:admin": "npm run dev -w @vybex/admin",
+    "seed": "npm run seed -w @vybex/server",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test -w @vybex/server",
+    "test:e2e": "node tests/e2e.mjs",
+    "build:server": "npm run build -w @vybex/server",
+    "build:admin": "npm run build -w @vybex/admin",
+    "seed:reset": "npm run seed:reset -w @vybex/server"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.1"
+  }
+}

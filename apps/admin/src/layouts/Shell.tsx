@@ -1,0 +1,9 @@
+import { Activity, Bot, Flag, Hash, Images, LayoutDashboard, LogOut, ScrollText, ToggleRight, UsersRound } from 'lucide-react';
+import { NavLink, Outlet } from 'react-router-dom';
+import type { Me } from '@vybex/shared';
+const NAV = [['/', 'Overview', LayoutDashboard, 0], ['/reports', 'Reports', Flag, 0], ['/users', 'Users', UsersRound, 0], ['/content', 'Content', Images, 0], ['/trends', 'Trends', Hash, 0], ['/health', 'Health', Activity, 0], ['/ai', 'AI usage', Bot, 1], ['/flags', 'Feature flags', ToggleRight, 1], ['/audit', 'Audit log', ScrollText, 1]] as const;
+export function Shell({ me, logout }: { me: Me; logout: () => void }) {
+  return <div className="min-h-screen lg:flex"><aside className="sticky top-0 z-10 flex items-center gap-1 overflow-x-auto border-b border-line bg-surface px-3 py-2 lg:h-screen lg:w-56 lg:shrink-0 lg:flex-col lg:items-stretch lg:border-b-0 lg:border-r lg:p-4"><div className="flex shrink-0 items-center gap-2.5 px-2 lg:mb-5"><img src="/logo.svg" alt="" className="h-7 w-7" /><span className="hidden text-lg font-extrabold tracking-tight lg:block">VYBEX</span></div>
+    <nav className="flex gap-1 lg:flex-col">{NAV.filter(([, , , a]) => !a || me.role === 'admin').map(([to, label, Icon]) => <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `flex h-10 items-center gap-3 whitespace-nowrap rounded-lg px-3 text-sm font-semibold ${isActive ? 'bg-card text-white' : 'text-muted hover:text-white'}`}><Icon size={18} aria-hidden />{label}</NavLink>)}</nav>
+    <div className="ml-auto shrink-0 lg:ml-0 lg:mt-auto"><p className="hidden truncate px-3 pb-2 text-[13px] text-muted lg:block">@{me.username}, {me.role}</p><button className="flex h-10 items-center gap-3 rounded-lg px-3 text-sm font-semibold text-muted hover:text-white" onClick={logout}><LogOut size={18} aria-hidden />Log out</button></div></aside><main className="min-w-0 flex-1 p-4 md:p-8"><Outlet /></main></div>;
+}

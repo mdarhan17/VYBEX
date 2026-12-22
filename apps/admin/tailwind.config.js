@@ -1,0 +1,1 @@
+export default { content: ['./index.html', './src/**/*.{ts,tsx}'], theme: { extend: { colors: { bg: '#08090D', surface: '#11131B', card: '#181B25', line: '#262A38', muted: '#A4A8B8', violet: '#8B5CF6', cyan: '#22D3EE', pink: '#FF4D94' }, fontFamily: { sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'] } } } };

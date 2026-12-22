@@ -1,0 +1,11 @@
+import { Router } from 'express';
+import admin from '../controllers/admin.js';
+import auth from '../controllers/auth.js';
+import chat from '../controllers/chat.js';
+import { aiRoutes, configRoutes, mediaRoutes, notificationRoutes, searchRoutes } from '../controllers/misc.js';
+import { commentRoutes, feedRoutes, postRoutes, reportRoutes } from '../controllers/posts.js';
+import users from '../controllers/users.js';
+export const api = Router();
+api.use('/auth', auth); api.use('/users', users); api.use('/posts', postRoutes); api.use('/comments', commentRoutes); api.use('/feed', feedRoutes);
+api.use('/reports', reportRoutes); api.use('/conversations', chat); api.use('/media', mediaRoutes); api.use('/notifications', notificationRoutes);
+api.use('/search', searchRoutes); api.use('/ai', aiRoutes); api.use('/config', configRoutes); api.use('/admin', admin);

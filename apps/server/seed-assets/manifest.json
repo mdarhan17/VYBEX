@@ -1,0 +1,304 @@
+{
+ "templates": [
+  {
+   "slug": "tiny-vs-deadline",
+   "name": "Tiny vs deadline",
+   "width": 900,
+   "height": 900,
+   "tags": [
+    "deadline",
+    "work",
+    "college"
+   ],
+   "boxes": [
+    {
+     "x": 0.5,
+     "y": 0.05,
+     "w": 0.9,
+     "text": "THE DEADLINE"
+    },
+    {
+     "x": 0.5,
+     "y": 0.86,
+     "w": 0.9,
+     "text": "ME, WITH ONE TAB OPEN"
+    }
+   ]
+  },
+  {
+   "slug": "before-after-coffee",
+   "name": "Before and after coffee",
+   "width": 1000,
+   "height": 800,
+   "tags": [
+    "morning",
+    "work",
+    "coffee"
+   ],
+   "boxes": [
+    {
+     "x": 0.25,
+     "y": 0.05,
+     "w": 0.46,
+     "text": "BEFORE COFFEE"
+    },
+    {
+     "x": 0.75,
+     "y": 0.05,
+     "w": 0.46,
+     "text": "AFTER COFFEE"
+    }
+   ]
+  },
+  {
+   "slug": "brain-loading",
+   "name": "Brain loading",
+   "width": 900,
+   "height": 900,
+   "tags": [
+    "thinking",
+    "coding",
+    "exam"
+   ],
+   "boxes": [
+    {
+     "x": 0.5,
+     "y": 0.04,
+     "w": 0.92,
+     "text": "SOMEONE: QUICK QUESTION"
+    },
+    {
+     "x": 0.5,
+     "y": 0.86,
+     "w": 0.92,
+     "text": "MY BRAIN"
+    }
+   ]
+  },
+  {
+   "slug": "plan-vs-reality",
+   "name": "The plan and the reality",
+   "width": 1000,
+   "height": 800,
+   "tags": [
+    "plans",
+    "travel",
+    "life"
+   ],
+   "boxes": [
+    {
+     "x": 0.25,
+     "y": 0.05,
+     "w": 0.46,
+     "text": "THE PLAN"
+    },
+    {
+     "x": 0.75,
+     "y": 0.05,
+     "w": 0.46,
+     "text": "THE REALITY"
+    }
+   ]
+  },
+  {
+   "slug": "goose-in-charge",
+   "name": "Goose in charge",
+   "width": 900,
+   "height": 900,
+   "tags": [
+    "office",
+    "boss",
+    "meeting"
+   ],
+   "boxes": [
+    {
+     "x": 0.5,
+     "y": 0.04,
+     "w": 0.92,
+     "text": "THE NEW MANAGER"
+    },
+    {
+     "x": 0.5,
+     "y": 0.86,
+     "w": 0.92,
+     "text": "\"LET'S CIRCLE BACK\""
+    }
+   ]
+  },
+  {
+   "slug": "one-percent",
+   "name": "One percent battery",
+   "width": 900,
+   "height": 900,
+   "tags": [
+    "phone",
+    "battery",
+    "everyday"
+   ],
+   "boxes": [
+    {
+     "x": 0.5,
+     "y": 0.04,
+     "w": 0.92,
+     "text": "MY PHONE AT 1%"
+    },
+    {
+     "x": 0.5,
+     "y": 0.86,
+     "w": 0.92,
+     "text": "STILL OPENING THE CAMERA"
+    }
+   ]
+  },
+  {
+   "slug": "toast-judge",
+   "name": "Judge Toast",
+   "width": 900,
+   "height": 900,
+   "tags": [
+    "food",
+    "argument",
+    "friends"
+   ],
+   "boxes": [
+    {
+     "x": 0.5,
+     "y": 0.04,
+     "w": 0.92,
+     "text": "YOUR EXCUSE HAS BEEN HEARD"
+    },
+    {
+     "x": 0.5,
+     "y": 0.86,
+     "w": 0.92,
+     "text": "DENIED"
+    }
+   ]
+  },
+  {
+   "slug": "monsoon-commute",
+   "name": "Monsoon commute",
+   "width": 900,
+   "height": 900,
+   "tags": [
+    "rain",
+    "regional",
+    "travel"
+   ],
+   "boxes": [
+    {
+     "x": 0.5,
+     "y": 0.04,
+     "w": 0.92,
+     "text": "IT IS ONLY A DRIZZLE"
+    },
+    {
+     "x": 0.5,
+     "y": 0.86,
+     "w": 0.92,
+     "text": "THE DRIZZLE"
+    }
+   ]
+  }
+ ],
+ "memes": [
+  {
+   "file": "00.webp",
+   "template": "tiny-vs-deadline",
+   "category": "college",
+   "text": "renaming final_v2 to final_FINAL_v3 counts as progress #college #deadline",
+   "alt": "ASSIGNMENT DUE 11:59 PM / ME AT 11:58 PM"
+  },
+  {
+   "file": "01.webp",
+   "template": "before-after-coffee",
+   "category": "corporate",
+   "text": "same meeting, two different people #officelife #coffee",
+   "alt": "MONDAY STANDUP / FRIDAY STANDUP"
+  },
+  {
+   "file": "02.webp",
+   "template": "brain-loading",
+   "category": "coding",
+   "text": "I left a comment. It says \"fix later\". #coding #debugging",
+   "alt": "WHAT DOES THIS CODE DO? / THE PERSON WHO WROTE IT YESTERDAY"
+  },
+  {
+   "file": "03.webp",
+   "template": "plan-vs-reality",
+   "category": "everyday",
+   "text": "seven people said yes. two are at the bus stop. #weekend",
+   "alt": "WEEKEND TRIP PLAN / GROUP CHAT BY FRIDAY"
+  },
+  {
+   "file": "04.webp",
+   "template": "goose-in-charge",
+   "category": "corporate",
+   "text": "promoted for leadership presence #officelife #goose",
+   "alt": "QUARTERLY REVIEW / \"NUMBERS ARE DOWN, SPIRITS ARE HONK\""
+  },
+  {
+   "file": "05.webp",
+   "template": "one-percent",
+   "category": "gaming",
+   "text": "what could go wrong #gaming #lowbattery",
+   "alt": "PHONE AT 1% / ONE MORE RANKED MATCH"
+  },
+  {
+   "file": "06.webp",
+   "template": "toast-judge",
+   "category": "relationship",
+   "text": "court is in session #friends",
+   "alt": "YOU SAID \"5 MINUTES AWAY\" / YOU WERE IN THE SHOWER"
+  },
+  {
+   "file": "07.webp",
+   "template": "monsoon-commute",
+   "category": "regional",
+   "text": "kayak parking is full again #monsoon #commute",
+   "alt": "LIGHT RAIN EXPECTED / THE ROAD TO THE OFFICE"
+  },
+  {
+   "file": "08.webp",
+   "template": "brain-loading",
+   "category": "college",
+   "text": "the words have left the building #college #exams",
+   "alt": "EXAM: EXPLAIN IN YOUR OWN WORDS / MY OWN WORDS"
+  },
+  {
+   "file": "09.webp",
+   "template": "one-percent",
+   "category": "coding",
+   "text": "shipping on a Friday #coding #production",
+   "alt": "WORKS ON MY MACHINE / PRODUCTION"
+  },
+  {
+   "file": "10.webp",
+   "template": "goose-in-charge",
+   "category": "gaming",
+   "text": "nobody warned me about the pond #gaming #goose",
+   "alt": "THE FINAL BOSS / LEVEL 1 STARTER AREA"
+  },
+  {
+   "file": "11.webp",
+   "template": "before-after-coffee",
+   "category": "movies",
+   "text": "the real climax is at the snack counter #movies #interval",
+   "alt": "MOVIE STARTS AT 6 / INTERVAL SAMOSA"
+  },
+  {
+   "file": "12.webp",
+   "template": "toast-judge",
+   "category": "relationship",
+   "text": "no bail #binge",
+   "alt": "HE WATCHED THE NEXT EPISODE ALONE / GUILTY"
+  },
+  {
+   "file": "13.webp",
+   "template": "monsoon-commute",
+   "category": "regional",
+   "text": "it lived a short but brave life #monsoon",
+   "alt": "UMBRELLA BOUGHT YESTERDAY / UMBRELLA TODAY"
+  }
+ ]
+}

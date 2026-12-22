@@ -1,0 +1,26 @@
+import { forgotBody, loginBody, refreshBody, registerBody, resetBody, socialBody, username, verifyEmailBody, z } from '@vybex/validation';
+import { Session } from '../models/index.js';
+import * as auth from '../services/auth.js';
+import { requireFlag } from '../services/flags.js';
+import { revokeAll, revokeSession, rotate } from '../services/tokens.js';
+import { notFound } from '../utils/errors.js';
+import { createRoutes } from '../utils/route.js';
+const { router, add } = createRoutes('/auth');
+export default router;
+const device = (h: unknown) => String(h ?? '').slice(0, 80) || undefined;
+const strict = { max: 10, perSec: 600, by: 'ip' as const };
+
+add('get', '/username/:username', 'Check whether a username is free', { auth: 'none', params: z.object({ username }), limit: { max: 60, perSec: 60, by: 'ip' } }, async ({ params }) => ({ available: !(await auth.usernameTaken(params.username)) }));
+add('post', '/register', 'Create an account', { auth: 'none', body: registerBody, status: 201, limit: strict }, async ({ body, req }) => { await requireFlag('registration'); return auth.register(body, device(req.headers['x-device-name'])); });
+add('post', '/login', 'Log in with email or username', { auth: 'none', body: loginBody, limit: { max: 20, perSec: 600, by: 'ip' } }, async ({ body }) => auth.login(body));
+add('post', '/google', 'Log in with a Google ID token', { auth: 'none', body: socialBody, limit: strict }, async ({ body, req }) => auth.socialLogin('google', body, device(req.headers['x-device-name'])));
+add('post', '/apple', 'Log in with an Apple ID token', { auth: 'none', body: socialBody, limit: strict }, async ({ body, req }) => auth.socialLogin('apple', body, device(req.headers['x-device-name'])));
+add('post', '/refresh', 'Exchange a refresh token for a new pair', { auth: 'none', body: refreshBody, limit: { max: 60, perSec: 60, by: 'ip' } }, async ({ body }) => rotate(body.refreshToken));
+add('post', '/verify-email', 'Confirm the email code', { body: verifyEmailBody, limit: { max: 10, perSec: 600 } }, async ({ body, user }) => auth.verifyEmail(user.id, body.code));
+add('post', '/verify-email/resend', 'Send a new email code', { limit: { max: 4, perSec: 600 } }, async ({ user }) => auth.resendVerification(user.id));
+add('post', '/forgot-password', 'Send a password reset code', { auth: 'none', body: forgotBody, limit: strict }, async ({ body }) => auth.forgotPassword(body.email));
+add('post', '/reset-password', 'Set a new password with a code', { auth: 'none', body: resetBody, limit: strict }, async ({ body }) => auth.resetPassword(body.email, body.code, body.password));
+add('post', '/logout', 'End this session', {}, async ({ user }) => revokeSession(user.sid));
+add('get', '/sessions', 'List signed-in devices', {}, async ({ user }) => ({ items: (await Session.find({ userId: user.id, revokedAt: null, expiresAt: { $gt: new Date() } }).sort({ lastUsedAt: -1 }).lean()).map((s) => ({ id: String(s._id), deviceName: s.deviceName, lastUsedAt: s.lastUsedAt, createdAt: s.createdAt, current: String(s._id) === user.sid })) }));
+add('delete', '/sessions/others', 'Log out every other device', {}, async ({ user }) => revokeAll(user.id, user.sid));
+add('delete', '/sessions/:id', 'Log out one device', {}, async ({ user, params }) => { if (!(await Session.exists({ _id: params.id, userId: user.id }))) throw notFound('That device is not signed in'); await revokeSession(params.id!); });

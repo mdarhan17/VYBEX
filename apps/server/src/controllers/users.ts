@@ -1,0 +1,36 @@
+import { pageQuery, updateMeBody, username, z } from '@vybex/validation';
+import { PushToken } from '../models/index.js';
+import { filteredFeed } from '../services/feed.js';
+import * as users from '../services/users.js';
+import { loadViewer } from '../services/viewer.js';
+import { forbidden } from '../utils/errors.js';
+import { createRoutes } from '../utils/route.js';
+const { router, add } = createRoutes('/users');
+export default router;
+const byName = z.object({ username });
+const social = { max: 80, perSec: 600 };
+
+add('get', '/me', 'Your account', {}, async ({ user }) => users.getMe(user.id));
+add('patch', '/me', 'Update your profile and settings', { body: updateMeBody }, async ({ user, body }) => users.updateMe(user.id, body));
+add('get', '/me/export', 'Download your data', { limit: { max: 5, perSec: 3600 } }, async ({ user }) => users.exportData(user.id));
+add('post', '/me/delete', 'Delete your account after 30 days', { body: z.object({ password: z.string().max(128).default('') }), limit: { max: 5, perSec: 600 } }, async ({ user, body }) => users.requestDeletion(user.id, body.password));
+add('get', '/me/restricted', 'Accounts you blocked or muted', {}, async ({ user }) => users.listRestricted(user.id));
+add('get', '/me/follow-requests', 'People waiting to follow you', {}, async ({ user }) => users.followRequests(user.id));
+add('post', '/me/follow-requests/:id', 'Accept a follow request', {}, async ({ user, params }) => users.answerRequest(user.id, params.id!, true));
+add('delete', '/me/follow-requests/:id', 'Decline a follow request', {}, async ({ user, params }) => users.answerRequest(user.id, params.id!, false));
+add('put', '/me/push-token', 'Register this device for push', { body: z.object({ token: z.string().regex(/^Expo(nent)?PushToken\[.+\]$/) }) }, async ({ user, body }) => { await PushToken.deleteMany({ $or: [{ token: body.token }, { sessionId: user.sid }] }); await PushToken.create({ userId: user.id, sessionId: user.sid, token: body.token }); });
+add('get', '/suggestions', 'Accounts you may like', {}, async ({ user }) => users.suggestions(user.id));
+add('get', '/by-name/:username', 'Open a profile', { params: byName }, async ({ user, params }) => users.getProfile(params.username, await loadViewer(user.id)));
+add('get', '/by-name/:username/posts', 'Posts on a profile', { params: byName, query: pageQuery.extend({ tab: z.enum(['posts', 'shorts', 'videos', 'memes', 'thoughts']).default('posts') }) }, async ({ user, params, query }) => {
+  const v = await loadViewer(user.id), p = await users.getProfile(params.username, v);
+  if (!p.canView) throw forbidden(p.isBlocked ? 'You blocked this account' : 'This account is private', 'private_account');
+  const kind = { posts: { kind: { $ne: 'short' } }, shorts: { kind: 'short' }, videos: { kind: 'video' }, memes: { kind: 'meme' }, thoughts: { kind: { $in: ['text', 'poll'] } } }[query.tab];
+  return filteredFeed({ authorId: p.id, ...kind, ...(p.isMe ? { status: { $ne: 'removed' } } : { status: 'active', hidden: false, ...(p.followState === 'following' ? {} : { audience: 'public' }) }) }, query, v);
+});
+for (const dir of ['followers', 'following'] as const) add('get', `/by-name/:username/${dir}`, `List ${dir}`, { params: byName, query: pageQuery }, async ({ user, params, query }) => users.listFollows(params.username, dir, query, await loadViewer(user.id)));
+add('post', '/:id/follow', 'Follow, or ask to follow a private account', { auth: 'verified', limit: social }, async ({ user, params }) => users.follow(user.id, params.id!));
+add('delete', '/:id/follow', 'Unfollow', { limit: social }, async ({ user, params }) => users.unfollow(user.id, params.id!));
+add('post', '/:id/block', 'Block', {}, async ({ user, params }) => users.block(user.id, params.id!));
+add('delete', '/:id/block', 'Unblock', {}, async ({ user, params }) => users.unblock(user.id, params.id!));
+add('post', '/:id/mute', 'Mute', {}, async ({ user, params }) => users.mute(user.id, params.id!, true));
+add('delete', '/:id/mute', 'Unmute', {}, async ({ user, params }) => users.mute(user.id, params.id!, false));
