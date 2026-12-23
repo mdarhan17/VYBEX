@@ -19,6 +19,7 @@ import { useSession } from '@/store/session';
 import { toast } from '@/store/ui';
 import { useTheme } from '@/theme/theme';
 import { uid } from '@/utils/format';
+import { goBack } from '@/utils/nav';
 const COLORS = ['#FFFFFF', '#15131F', '#FFD34E', '#FF4D94', '#22D3EE', '#8B5CF6', '#22C55E', '#EF4444'];
 export default function Editor() { const [start] = useState(() => editorStart.current); return start ? <Canvas start={start} /> : <Redirect href="/meme/templates" />; }
 function Canvas({ start }: { start: NonNullable<typeof editorStart.current> }) {
@@ -31,15 +32,15 @@ function Canvas({ start }: { start: NonNullable<typeof editorStart.current> }) {
   const pen = Gesture.Pan().enabled(draw).minDistance(0).onBegin((e) => scheduleOnRN(move, e.x, e.y, true)).onUpdate((e) => scheduleOnRN(move, e.x, e.y, false)).onFinalize(() => scheduleOnRN(finish));
   const used = useMemo(() => ({ layers: start.layers ?? [], strokes: start.strokes ?? [] }), [start]), changed = layers !== used.layers && (JSON.stringify(layers) !== JSON.stringify(used.layers) || strokes.length !== used.strokes.length);
   const undo = () => { const h = history[history.length - 1]; if (!h) return; setLayers(h.layers); setStrokes(h.strokes); setHistory(history.slice(0, -1)); };
-  const store = () => { try { save({ id: draftId, bg, layers, strokes, ai: usedAi }); toast('Draft saved on this device'); router.back(); } catch { toast('The draft could not be saved', 'error'); } };
+  const store = () => { try { save({ id: draftId, bg, layers, strokes, ai: usedAi }); toast('Draft saved on this device'); goBack('/meme/templates'); } catch { toast('The draft could not be saved', 'error'); } };
   const done = async () => {
     setSel(null); setDraw(false); setBusy(true); await new Promise((r) => setTimeout(r, 120));
-    try { const uri = await capture(shot, { bg, layers, strokes, W, H }); handoff.give({ uri, name: 'meme.jpg', mime: 'image/jpeg', type: 'image', width: 1080, height: Math.round((1080 * H) / W) }, usedAi); if (start.draftId) drop(start.draftId); router.push({ pathname: '/create/post', params: { kind: 'meme' } }); } catch (e) { toast(errorText(e), 'error'); } finally { setBusy(false); }
+    try { const uri = await capture(shot, { bg, layers, strokes, W, H }); handoff.give({ uri, name: 'meme.jpg', mime: 'image/jpeg', type: 'image', width: 1080, height: Math.round((1080 * H) / W) }, usedAi); if (start.draftId) drop(start.draftId); if (start.target === 'story') router.replace('/create/story'); else router.push({ pathname: '/create/post', params: { kind: 'meme', ...(start.remixOf ? { remixOf: start.remixOf } : {}) } }); } catch (e) { toast(errorText(e), 'error'); } finally { setBusy(false); }
   };
   const Tool = ({ icon: Icon, label, on, onPress }: { icon: typeof Type; label: string; on?: boolean; onPress: () => void }) => <Pressable accessibilityRole="button" accessibilityState={{ selected: Boolean(on) }} onPress={onPress} className={`h-[68px] w-[68px] items-center justify-center gap-1.5 rounded-2xl ${on ? 'bg-text' : 'bg-card'} active:opacity-80`}><Icon size={22} color={on ? c.bg : c.text} /><Text className={`font-semi text-xs ${on ? 'text-bg' : 'text-text'}`}>{label}</Text></Pressable>;
   const color = draw ? ink : current?.color;
   return (
-    <View className="flex-1 bg-bg"><Header title="Meme editor" onBack={() => (changed ? setLeave(true) : router.back())} right={<><IconButton icon={Undo2} label="Undo" color={history.length ? c.text : c.line} onPress={undo} /><Button small className="mr-3" label="Next" loading={busy} onPress={() => void done()} /></>} />
+    <View className="flex-1 bg-bg"><Header title={start.target === 'story' ? 'Decorate' : start.remixOf ? 'Remix' : 'Meme editor'} onBack={() => (changed ? setLeave(true) : goBack('/meme/templates'))} right={<><IconButton icon={Undo2} label="Undo" color={history.length ? c.text : c.line} onPress={undo} /><Button small className="mr-3" label="Next" loading={busy} onPress={() => void done()} /></>} />
       <View className="flex-1 items-center justify-center"><GestureDetector gesture={pen}><View ref={shot} collapsable={false} style={{ width: W, height: H, overflow: 'hidden', backgroundColor: '#000' }}>
         <Pressable accessible={false} onPress={() => setSel(null)} style={{ position: 'absolute', inset: 0 }}><Image source={bg.remote ? mediaUrl(bg.uri) : bg.uri} style={{ width: W, height: H }} contentFit="fill" accessibilityLabel={bg.name ?? 'Your photo'} /></Pressable>
         {layers.map((l) => <LayerView key={l.id} layer={l} W={W} H={H} selected={sel === l.id} locked={draw} onSelect={setSel} onChange={change} onEdit={(id) => setEdit({ id, text: l.value })} />)}
@@ -53,7 +54,7 @@ function Canvas({ start }: { start: NonNullable<typeof editorStart.current> }) {
       <Sheet open={Boolean(edit)} onClose={() => setEdit(null)} title={edit?.id ? 'Edit text' : 'Add text'}><View className="gap-4 px-5 pb-3"><Field label="Text" autoFocus multiline maxLength={160} value={edit?.text ?? ''} onChangeText={(text) => setEdit((e) => e && { ...e, text })} /><Button label="Done" disabled={!edit?.text.trim()} onPress={() => { if (!edit) return; if (edit.id) change(edit.id, { value: edit.text.trim() }); else add({ kind: 'text', value: edit.text.trim() }); setEdit(null); }} /></View></Sheet>
       <Sheet open={stickers} onClose={() => setStickers(false)} title="Stickers"><View className="flex-row flex-wrap justify-center gap-3 px-5 pb-4 pt-2">{Object.entries(STICKERS).map(([id, s]) => <Pressable key={id} accessibilityRole="button" accessibilityLabel={s.label} onPress={() => { add({ kind: 'sticker', value: id }); setStickers(false); }} className="h-20 w-20 items-center justify-center rounded-2xl bg-card active:opacity-80"><Sticker id={id} size={56} /></Pressable>)}</View></Sheet>
       <CaptionSheet open={ai} name={bg.name} onClose={() => setAi(false)} onPick={(s) => { keep(); const texts = layers.filter((l) => l.kind === 'text'), base = { id: '', kind: 'text' as const, x: 0.5, w: 0.9, scale: 1, rot: 0, color: '#FFFFFF', outline: true, caps: true, value: '' }, [a, b, ...more] = texts, next = [{ ...(a ?? { ...base, id: uid(), y: 0.1 }), value: s.top }, ...(s.bottom ? [{ ...(b ?? { ...base, id: uid(), y: 0.9 }), value: s.bottom }] : []), ...more]; setLayers([...layers.filter((l) => l.kind !== 'text'), ...next]); setUsedAi(true); setAi(false); }} />
-      <Sheet open={leave} onClose={() => setLeave(false)} title="Keep this for later?"><Row label="Save draft" hint="Stays on this device" onPress={() => { setLeave(false); store(); }} /><Row danger label="Discard changes" onPress={() => { setLeave(false); router.back(); }} /></Sheet>
+      <Sheet open={leave} onClose={() => setLeave(false)} title="Keep this for later?"><Row label="Save draft" hint="Stays on this device" onPress={() => { setLeave(false); store(); }} /><Row danger label="Discard changes" onPress={() => { setLeave(false); goBack('/meme/templates'); }} /></Sheet>
     </View>
   );
 }

@@ -8,6 +8,7 @@ import { AppError, badRequest, conflict, forbidden, unauthorized } from '../util
 import { rateLimit } from '../middleware/rateLimit.js';
 import { sendCode } from './email.js';
 import { revokeAll, startSession } from './tokens.js';
+import { checkSecondFactor } from './twoFactor.js';
 import { verifySocial } from './social.js';
 type Purpose = 'verify_email' | 'reset_password';
 const RESERVED = new Set(['admin', 'administrator', 'vybex', 'support', 'help', 'moderator', 'system', 'official', 'unavailable', 'settings', 'api', 'root', 'me']);
@@ -66,6 +67,7 @@ export async function login(b: z.output<typeof loginBody>) {
   const user = b.identifier.includes('@') ? await User.findOne({ email: b.identifier }).lean()
     : await Profile.findOne({ username: b.identifier }, '_id').lean().then((p) => (p ? User.findById(p._id).lean() : null));
   if (!(await verifyPassword(user?.passwordHash, b.password)) || !user) throw unauthorized('Wrong email, username or password', 'invalid_credentials');
+  await checkSecondFactor(user, b.otp);
   const r = await admit(user);
   return { ...(await startSession(String(user._id), b.deviceName)), ...r };
 }
@@ -83,6 +85,7 @@ export async function socialLogin(provider: 'google' | 'apple', b: z.output<type
       user = (await createAccount({ email: who.email, username: b.username, displayName: who.name || b.username, dateOfBirth: b.dateOfBirth, emailVerified: true, [field]: who.sub })).toObject();
     }
   }
+  await checkSecondFactor(user, b.otp);
   const r = await admit(user);
   return { ...(await startSession(String(user._id), device)), ...r };
 }

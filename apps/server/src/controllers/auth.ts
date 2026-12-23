@@ -3,6 +3,7 @@ import { Session } from '../models/index.js';
 import * as auth from '../services/auth.js';
 import { requireFlag } from '../services/flags.js';
 import { revokeAll, revokeSession, rotate } from '../services/tokens.js';
+import { disableTwoFactor, enableTwoFactor, setupTwoFactor } from '../services/twoFactor.js';
 import { notFound } from '../utils/errors.js';
 import { createRoutes } from '../utils/route.js';
 const { router, add } = createRoutes('/auth');
@@ -20,6 +21,10 @@ add('post', '/verify-email', 'Confirm the email code', { body: verifyEmailBody, 
 add('post', '/verify-email/resend', 'Send a new email code', { limit: { max: 4, perSec: 600 } }, async ({ user }) => auth.resendVerification(user.id));
 add('post', '/forgot-password', 'Send a password reset code', { auth: 'none', body: forgotBody, limit: strict }, async ({ body }) => auth.forgotPassword(body.email));
 add('post', '/reset-password', 'Set a new password with a code', { auth: 'none', body: resetBody, limit: strict }, async ({ body }) => auth.resetPassword(body.email, body.code, body.password));
+const code = z.object({ code: z.string().trim().min(6).max(20) });
+add('post', '/2fa/setup', 'Start two-factor setup', { auth: 'verified', limit: { max: 10, perSec: 600 } }, async ({ user }) => setupTwoFactor(user.id));
+add('post', '/2fa/enable', 'Confirm the first code and get backup codes', { auth: 'verified', body: code, limit: { max: 10, perSec: 600 } }, async ({ user, body }) => { const r = await enableTwoFactor(user.id, body.code); await revokeAll(user.id, user.sid); return r; });
+add('post', '/2fa/disable', 'Turn two-factor off', { body: code, limit: { max: 10, perSec: 600 } }, async ({ user, body }) => disableTwoFactor(user.id, body.code));
 add('post', '/logout', 'End this session', {}, async ({ user }) => revokeSession(user.sid));
 add('get', '/sessions', 'List signed-in devices', {}, async ({ user }) => ({ items: (await Session.find({ userId: user.id, revokedAt: null, expiresAt: { $gt: new Date() } }).sort({ lastUsedAt: -1 }).lean()).map((s) => ({ id: String(s._id), deviceName: s.deviceName, lastUsedAt: s.lastUsedAt, createdAt: s.createdAt, current: String(s._id) === user.sid })) }));
 add('delete', '/sessions/others', 'Log out every other device', {}, async ({ user }) => revokeAll(user.id, user.sid));

@@ -18,5 +18,6 @@ add('delete', '/:id', 'Decline a request or leave a group', {}, async ({ user, p
 add('get', '/:id/messages', 'Messages, older with before or newer with after', { query: z.object({ before: seq, after: seq, limit: z.coerce.number().int().min(1).max(100).default(40) }) }, async ({ user, params, query }) => chat.listMessages(params.id!, user.id, query));
 add('post', '/:id/messages', 'Send a message', { auth: 'verified', body: sendMessageBody, status: 201, limit: { max: 60, perSec: 60 } }, async ({ user, params, body }) => { await requireFlag('chat'); return chat.sendMessage(params.id!, user.id, body); });
 add('post', '/:id/read', 'Mark as read up to a message', { body: readBody }, async ({ user, params, body }) => chat.markSeq(params.id!, user.id, body.seq, 'read'));
+add('post', '/messages/:messageId/open', 'Open a snap, once', {}, async ({ user, params }) => chat.openSnap(params.messageId!, user.id));
 add('patch', '/messages/:messageId', 'Edit your message', { body: editMessageBody }, async ({ user, params, body }) => chat.editMessage(params.messageId!, user.id, body.text));
 add('delete', '/messages/:messageId', 'Delete your message for everyone', {}, async ({ user, params }) => chat.deleteMessage(params.messageId!, user.id));

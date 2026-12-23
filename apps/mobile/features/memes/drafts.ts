@@ -20,4 +20,4 @@ export const useDrafts = create<S>()(persist((set, get) => ({
   remove: (id) => { const d = get().items.find((x) => x.id === id); if (d && !d.bg.remote && Platform.OS !== 'web') { try { new File(d.bg.uri).delete(); } catch { /* already gone */ } } set({ items: get().items.filter((x) => x.id !== id) }); },
 }), { name: 'vybex-meme-drafts', storage: createJSONStorage(() => AsyncStorage) }));
 /** What the editor opens with. */
-export const editorStart: { current: { bg: Background; layers?: Layer[]; strokes?: Stroke[]; draftId?: string; ai?: boolean } | null } = { current: null };
+export const editorStart: { current: { bg: Background; layers?: Layer[]; strokes?: Stroke[]; draftId?: string; ai?: boolean; remixOf?: string; target?: 'story' } | null } = { current: null };

@@ -1,6 +1,7 @@
 import { Types } from 'mongoose';
 import type { AppNotification, Comment as CommentDto, Media as MediaDto, Post as PostDto, UserCard } from '@vybex/shared';
-import { Bookmark, Media, PollVote, Post, Profile, Reaction } from '../models/index.js';
+import { Bookmark, Community, Media, PollVote, Post, Profile, Reaction } from '../models/index.js';
+import { privateUrl } from './privateMedia.js';
 import { canSee, followState, type Viewer } from './viewer.js';
 
 type Id = Types.ObjectId | string;
@@ -14,8 +15,8 @@ export async function cards(ids: Id[]): Promise<Map<string, UserCard>> {
   const m = new Map(rows.map((r) => [String(r._id), card(r)]));
   return new Map(uniq.map((i) => [i, m.get(i) ?? GONE]));
 }
-export const mediaDto = (m: { _id: Id; type: string; url?: string | null; thumbUrl?: string | null; width: number; height: number; durationMs?: number | null; status: string }): MediaDto =>
-  ({ id: String(m._id), type: m.type as MediaDto['type'], url: m.url ?? null, thumbUrl: m.thumbUrl ?? null, width: m.width, height: m.height, durationMs: m.durationMs ?? null, status: m.status as MediaDto['status'] });
+export const mediaDto = (m: { _id: Id; type: string; url?: string | null; thumbUrl?: string | null; width: number; height: number; durationMs?: number | null; status: string; isPrivate?: boolean }): MediaDto =>
+  ({ id: String(m._id), type: m.type as MediaDto['type'], url: m.isPrivate ? privateUrl(String(m._id), 'full') : m.url ?? null, thumbUrl: m.type === 'audio' ? null : m.isPrivate ? privateUrl(String(m._id), 'thumb') : m.thumbUrl ?? null, width: m.width, height: m.height, durationMs: m.durationMs ?? null, status: m.status as MediaDto['status'] });
 
 type PostDoc = NonNullable<Awaited<ReturnType<typeof findPostLean>>>;
 const findPostLean = (id: string) => Post.findById(id).lean();
@@ -38,6 +39,10 @@ export async function presentPosts(docs: PostDoc[], v: Viewer, depth = 0): Promi
     v.id ? PollVote.find({ userId: v.id, postId: { $in: ids } }, 'postId optionId').lean() : none,
     depth === 0 ? Post.find({ _id: { $in: pairs.flatMap((p) => (p.d.quoteOf ? [p.d.quoteOf] : [])) } }).lean().then((q) => presentPosts(q, v, 1)) : none,
   ]);
+  const [groups, parents] = await Promise.all([Community.find({ _id: { $in: pairs.flatMap((p) => (p.d.communityId ? [p.d.communityId] : [])) } }, 'slug name').lean(), Post.find({ _id: { $in: pairs.flatMap((p) => (p.d.remixOf ? [p.d.remixOf] : [])) } }).lean()]);
+  const gm = new Map(groups.map((g) => [String(g._id), { slug: g.slug, name: g.name }])), pc = await cards(parents.map((x) => x.authorId)), pmap = new Map(parents.map((x) => [String(x._id), x]));
+  // The original creator stays credited even when their post is gone or hidden from this viewer.
+  const credit = (d: PostDoc) => { const o = d.remixOf ? pmap.get(String(d.remixOf)) : null; return !d.remixOf ? null : { id: o && canSee(o, v) ? String(d.remixOf) : '', username: (o && pc.get(String(o.authorId))?.username) || 'unavailable' }; };
   const mm = new Map(media.map((m) => [String(m._id), m]));
   const liked = new Set(likes.map((l) => String(l.targetId))), marked = new Set(marks.map((l) => String(l.postId))), rep = new Set(reposts.map((l) => String(l.repostOf)));
   const vote = new Map(votes.map((x) => [String(x.postId), String(x.optionId)])), quote = new Map((quotes as PostDto[]).map((q) => [q.id, q]));
@@ -57,6 +62,7 @@ export async function presentPosts(docs: PostDoc[], v: Viewer, depth = 0): Promi
       counts: { likes: d.counts!.likes, comments: d.counts!.comments, reposts: d.counts!.reposts, bookmarks: author === v.id ? d.counts!.bookmarks : 0, views: d.counts!.views },
       viewer: { liked: liked.has(id), bookmarked: marked.has(id), reposted: rep.has(id), isAuthor: author === v.id, followState: followState(v, author) },
       editedAt: d.editedAt?.toISOString() ?? null, createdAt: d.createdAt.toISOString(), isDemo: d.isDemo,
+      title: d.title ?? null, thread: d.thread ?? [], community: d.communityId ? gm.get(String(d.communityId)) ?? null : null, remixOf: credit(d), allowRemix: d.allowRemix !== false, remixes: d.remixes ?? 0,
     };
   });
 }

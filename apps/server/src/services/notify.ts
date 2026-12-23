@@ -8,7 +8,7 @@ import { toUser } from '../sockets/hub.js';
 import { presentNotifications } from './present.js';
 const VERB: Record<AppNotification['type'], string> = {
   like: 'liked your post', comment: 'commented on your post', reply: 'replied to your comment', mention: 'mentioned you', follow: 'started following you',
-  follow_request: 'asked to follow you', follow_accepted: 'accepted your follow request', repost: 'reposted your post', quote: 'quoted your post', system: '',
+  follow_request: 'asked to follow you', follow_accepted: 'accepted your follow request', repost: 'reposted your post', quote: 'quoted your post', system: '', remix: 'remixed your meme', battle: 'has news about a meme battle', community: 'has community news', subscribe: 'subscribed to you',
 };
 /** `once` keeps repeat actions, such as liking and unliking, from sending more than one notification. */
 export async function notify(n: { userId: string; actorId?: string; type: AppNotification['type']; postId?: string; text?: string; once?: string }) {

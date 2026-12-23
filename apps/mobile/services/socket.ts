@@ -36,7 +36,7 @@ export function connectSocket() {
   s.on('typing', (t) => typing.get(t.conversationId)?.forEach((f) => f(t.userId, t.typing)));
   s.on('presence', (p) => { for (const q of queryClient.getQueryCache().findAll({ queryKey: ['conversation'] })) putConversation(String(q.queryKey[1]), (c) => ({ ...c, members: c.members.map((m) => (m.id === p.userId ? { ...m, online: p.online } : m)) })); void queryClient.invalidateQueries({ queryKey: ['conversations'] }); });
   s.on('notification:new', () => { void queryClient.invalidateQueries({ queryKey: ['notifications'] }); void queryClient.invalidateQueries({ queryKey: ['unread-notifications'] }); });
-  s.on('media:status', (m) => { void queryClient.invalidateQueries({ queryKey: ['posts'] }); if (m.status === 'failed') void queryClient.invalidateQueries({ queryKey: ['post'] }); });
+  s.on('media:status', (m) => { void queryClient.invalidateQueries({ queryKey: ['posts'] }); void queryClient.invalidateQueries({ queryKey: ['stories'] }); if (m.status === 'failed') void queryClient.invalidateQueries({ queryKey: ['post'] }); });
   const app = AppState.addEventListener('change', (st) => { if (st === 'active') { if (!s.connected) s.connect(); void useOutbox.getState().flush(); } });
   return () => { app.remove(); s.removeAllListeners(); s.disconnect(); if (socket === s) socket = null; };
 }

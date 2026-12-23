@@ -23,6 +23,7 @@ for (const [path, fn, word] of [['like', posts.likePost, 'Like'], ['bookmark', p
   p.add('post', `/:id/${path}`, word, { auth: path === 'bookmark' ? 'user' : 'verified', limit: act }, async ({ user, params }) => fn(params.id!, await V(user), true));
   p.add('delete', `/:id/${path}`, `Undo ${word.toLowerCase()}`, { limit: act }, async ({ user, params }) => fn(params.id!, await V(user), false));
 }
+p.add('get', '/:id/chain', 'A meme and all its remixes', {}, async ({ user, params }) => posts.memeChain(params.id!, await V(user)));
 p.add('post', '/:id/view', 'Count a view', { limit: act }, async ({ user, params }) => posts.viewPost(params.id!, await V(user)));
 p.add('post', '/:id/share', 'Record a share', { limit: act }, async ({ user, params }) => posts.sharePost(params.id!, await V(user)));
 p.add('post', '/:id/hide', 'Not interested', {}, async ({ user, params }) => posts.hidePost(params.id!, await V(user)));

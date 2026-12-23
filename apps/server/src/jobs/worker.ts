@@ -5,6 +5,7 @@ import { queueConnection } from '../config/redis.js';
 import { Media, PushToken, User } from '../models/index.js';
 import { deleteMedia, failVideo, processVideo } from '../services/media.js';
 import { refreshTrends } from '../services/trends.js';
+import { closeBattles } from '../services/battles.js';
 import { purgeAccount } from '../services/users.js';
 import { PREFIX, queues, type PushJob } from './queues.js';
 
@@ -23,14 +24,17 @@ export async function dailyCleanup() {
   const old = await Media.find({ inUse: false, updatedAt: { $lt: new Date(Date.now() - 864e5) } }, '_id').limit(500).lean();
   await deleteMedia(old.map((m) => m._id));
 }
+/** Deletes files of expired stories and opened snaps, and ends battles whose time is up. */
+export async function quickCleanup() { await deleteMedia((await Media.find({ expiresAt: { $lt: new Date() } }, '_id').limit(500).lean()).map((m) => m._id)); await closeBattles(); }
 export async function startWorkers() {
   const connection = queueConnection();
   const video = new Worker('video', async (job) => processVideo(job.data.mediaId), { connection, prefix: PREFIX, concurrency: 1, lockDuration: 120_000 });
   video.on('failed', (job, err) => { if (job && job.attemptsMade >= (job.opts.attempts ?? 1)) void failVideo(job.data.mediaId, err.message).catch((e) => logger.error({ err: e }, 'could not mark video as failed')); });
   const push = new Worker<PushJob>('push', async (job) => sendPush(job.data), { connection: queueConnection(), prefix: PREFIX, concurrency: 5 });
-  const cron = new Worker('cron', async (job) => (job.name === 'trends' ? void (await refreshTrends()) : dailyCleanup()), { connection: queueConnection(), prefix: PREFIX });
+  const cron = new Worker('cron', async (job) => { if (job.name === 'trends') await refreshTrends(); else if (job.name === 'quick') await quickCleanup(); else await dailyCleanup(); }, { connection: queueConnection(), prefix: PREFIX });
   for (const w of [video, push, cron]) w.on('error', (e) => logger.warn({ err: e.message }, 'worker error'));
   await queues().cron.upsertJobScheduler('trends', { every: 5 * 60_000 }, { name: 'trends' });
+  await queues().cron.upsertJobScheduler('quick', { every: 60_000 }, { name: 'quick' });
   await queues().cron.upsertJobScheduler('daily', { every: 864e5 }, { name: 'daily' });
   logger.info('background workers started');
   return async () => { await Promise.all([video.close(), push.close(), cron.close()]); };

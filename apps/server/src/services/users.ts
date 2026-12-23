@@ -7,6 +7,7 @@ import { verifyPassword } from '../utils/crypto.js';
 import { badRequest, forbidden, notFound, unauthorized } from '../utils/errors.js';
 import { before, oid, paginate } from '../utils/cursor.js';
 import { leaveConversation } from '../sockets/hub.js';
+import { leaveCommunity } from './communities.js';
 import { notify } from './notify.js';
 import { card, CARD, cards } from './present.js';
 import { revokeAll } from './tokens.js';
@@ -21,7 +22,7 @@ export async function presentProfile(p: Doc, v: Viewer): Promise<ProfileDto> {
   const followsYou = Boolean(v.id && !isMe && (await Follow.exists({ from: id, to: v.id, status: 'active' })));
   return {
     ...card(p), bio: p.bio, coverUrl: p.coverUrl ?? null, links: p.links, interests: p.interests as ProfileDto['interests'], isPrivate: p.isPrivate,
-    counts: { posts: p.counts!.posts, followers: p.counts!.followers, following: p.counts!.following }, followState: followState(v, id), followsYou, isMe, isBlocked: iBlocked, isMuted: v.muted.has(id),
+    counts: { posts: p.counts!.posts, followers: p.counts!.followers, following: p.counts!.following, subscribers: p.counts!.subscribers, wins: p.counts!.wins }, subscribed: Boolean(v.id && !isMe && (await M.Subscription.exists({ from: v.id, to: id }))), followState: followState(v, id), followsYou, isMe, isBlocked: iBlocked, isMuted: v.muted.has(id),
     canView: isMe || (!iBlocked && (!p.isPrivate || v.following.has(id))),
   };
 }
@@ -33,7 +34,7 @@ export async function getProfile(username: string, v: Viewer) {
 }
 export async function getMe(id: string): Promise<Me> {
   const [u, p, v] = await Promise.all([User.findById(id).lean(), activeProfile(id), loadViewer(id)]);
-  return { ...(await presentProfile(p, v)), email: u!.email, emailVerified: u!.emailVerified, role: u!.role, onboarded: p.onboarded, language: p.language, country: p.country ?? null, privacy: { messages: p.privacy!.messages, showActivity: p.privacy!.showActivity, personalization: p.privacy!.personalization, pushEnabled: p.privacy!.pushEnabled } };
+  return { ...(await presentProfile(p, v)), email: u!.email, emailVerified: u!.emailVerified, hasPassword: Boolean(u!.passwordHash), twoFactor: Boolean(u!.totpSecret), role: u!.role, onboarded: p.onboarded, language: p.language, country: p.country ?? null, privacy: { messages: p.privacy!.messages, showActivity: p.privacy!.showActivity, personalization: p.privacy!.personalization, pushEnabled: p.privacy!.pushEnabled } };
 }
 export async function updateMe(id: string, b: z.output<typeof updateMeBody>) {
   const { avatarMediaId, coverMediaId, privacy, ...rest } = b;
@@ -42,14 +43,14 @@ export async function updateMe(id: string, b: z.output<typeof updateMeBody>) {
   for (const [mid, field, thumb] of [[avatarMediaId, 'avatarUrl', true], [coverMediaId, 'coverUrl', false]] as const) {
     if (mid === undefined) continue;
     if (mid === null) { set[field] = null; continue; }
-    const m = await Media.findOneAndUpdate({ _id: mid, ownerId: id, type: 'image', status: 'ready' }, { inUse: true }).lean();
+    const m = await Media.findOneAndUpdate({ _id: mid, ownerId: id, type: 'image', status: 'ready', isPrivate: { $ne: true } }, { inUse: true }).lean();
     if (!m) throw badRequest('Upload the picture again', 'media_missing');
     set[field] = thumb ? m.thumbUrl : m.url;
   }
   await Profile.updateOne({ _id: id }, { $set: set });
-  if (b.isPrivate === true) await Post.updateMany({ authorId: id }, { audience: 'followers' });
+  if (b.isPrivate === true) await Promise.all([Post.updateMany({ authorId: id, communityId: null }, { audience: 'followers' }), Post.updateMany({ authorId: id, communityId: { $ne: null } }, { audience: 'community' })]);
   if (b.isPrivate === false) {
-    await Post.updateMany({ authorId: id }, [{ $set: { audience: '$visibility' } }], { updatePipeline: true });
+    await Post.updateMany({ authorId: id, communityId: null }, [{ $set: { audience: '$visibility' } }], { updatePipeline: true });
     // Going public accepts everyone who was waiting.
     for (const f of await Follow.find({ to: id, status: 'requested' }, 'from').lean()) await answerRequest(id, String(f.from), true);
   }
@@ -102,11 +103,23 @@ export async function block(me: string, to: string) {
   if (me === to) throw badRequest('You cannot block yourself');
   if (!(await Profile.exists({ _id: to }))) throw notFound('This account is not available');
   await Block.updateOne({ from: me, to }, {}, { upsert: true });
-  await Promise.all([unfollow(me, to), unfollow(to, me)]);
+  await Promise.all([unfollow(me, to), unfollow(to, me), subscribe(me, to, false), subscribe(to, me, false), M.CloseFriend.deleteMany({ $or: [{ from: me, to }, { from: to, to: me }] })]);
   const c = await M.Conversation.findOne({ directKey: [me, to].sort().join(':') }, '_id').lean();
   // Stop typing, online and read updates between the two people.
   if (c) { leaveConversation(me, String(c._id)); leaveConversation(to, String(c._id)); }
 }
+export async function subscribe(me: string, to: string, on: boolean) {
+  if (!on) { if ((await M.Subscription.deleteOne({ from: me, to })).deletedCount) await Profile.updateOne({ _id: to }, { $inc: { 'counts.subscribers': -1 } }); return { subscribed: false }; }
+  if (me === to) throw badRequest('You cannot subscribe to yourself');
+  await activeProfile(to);
+  if (await isBlockedPair(me, to)) throw notFound('This account is not available');
+  try { await M.Subscription.create({ from: me, to }); } catch (e) { if (isDuplicate(e)) return { subscribed: true }; throw e; }
+  await Profile.updateOne({ _id: to }, { $inc: { 'counts.subscribers': 1 } });
+  await notify({ userId: to, actorId: me, type: 'subscribe', once: me });
+  return { subscribed: true };
+}
+export async function closeFriends(me: string) { const [r, f] = await Promise.all([M.CloseFriend.find({ from: me }).lean(), Follow.find({ to: me, status: 'active' }).sort({ _id: -1 }).limit(300).lean()]); const on = new Set(r.map((x) => String(x.to))), c = await cards(f.map((x) => x.from)); return { items: [...c.values()].filter((x) => x.id).map((x) => ({ ...x, close: on.has(x.id) })) }; }
+export async function setClose(me: string, to: string, on: boolean) { if (!on) { await M.CloseFriend.deleteOne({ from: me, to }); return; } if (!(await Follow.exists({ from: to, to: me, status: 'active' }))) throw badRequest('Only your followers can be close friends'); await M.CloseFriend.updateOne({ from: me, to }, {}, { upsert: true }); }
 export const unblock = (me: string, to: string) => Block.deleteOne({ from: me, to }).then(() => undefined);
 export async function mute(me: string, to: string, on: boolean) {
   if (me === to) throw badRequest('You cannot mute yourself');
@@ -151,12 +164,16 @@ export async function purgeAccount(id: string) {
     await Post.updateOne({ _id: c.postId }, { $inc: { 'counts.comments': -1 } });
     if (c.parentId) await M.Comment.updateOne({ _id: c.parentId }, { $inc: { replyCount: -1 } });
   }
+  for (const x of await M.Subscription.find({ from: id }).lean()) await Profile.updateOne({ _id: x.to }, { $inc: { 'counts.subscribers': -1 } });
+  for (const x of await M.CommunityMember.find({ userId: id, state: 'active' }).lean()) await leaveCommunity(String(x.communityId), id);
+  const lists = await M.Playlist.find({ userId: id }, '_id').lean(), both = { $or: [{ from: id }, { to: id }] };
+  await Promise.all([M.Subscription.deleteMany(both), M.CloseFriend.deleteMany(both), M.CommunityMember.deleteMany({ userId: id }), M.Story.deleteMany({ userId: id }), M.StoryView.deleteMany({ userId: id }), M.MemeVote.deleteMany({ userId: id }), M.MemeBattle.deleteMany({ $or: [{ aId: id }, { bId: id }] }), M.PlaylistItem.deleteMany({ playlistId: { $in: lists.map((l) => l._id) } }), M.Playlist.deleteMany({ userId: id }), M.WatchHistory.deleteMany({ userId: id }), M.Streak.deleteMany({ key: { $regex: id } })]);
   const pids = posts.map((p) => p._id), ai = await M.AIConversation.find({ userId: id }, '_id').lean(), own = { userId: id };
   await deleteMedia((await Media.find({ ownerId: id }, '_id').lean()).map((m) => m._id));
   await Promise.all([
     Post.deleteMany({ $or: [{ authorId: id }, { repostOf: { $in: pids } }] }), M.Comment.deleteMany({ postId: { $in: pids } }), M.Comment.updateMany({ authorId: id }, { text: '[deleted]', deletedAt: new Date() }), M.Reaction.deleteMany({ $or: [own, { targetId: { $in: pids } }] }),
     M.Bookmark.deleteMany({ $or: [own, { postId: { $in: pids } }] }), M.HiddenPost.deleteMany(own), M.PollVote.deleteMany(own), M.Engagement.deleteMany({ $or: [own, { postId: { $in: pids } }] }),
-    M.Message.updateMany({ senderId: id }, { text: '', deletedAt: new Date(), sharedPostId: null }), M.ConversationMember.updateMany(own, { state: 'left' }),
+    M.Message.updateMany({ senderId: id }, { text: '', deletedAt: new Date(), sharedPostId: null, mediaId: null }), M.ConversationMember.updateMany(own, { state: 'left' }),
     M.Notification.deleteMany({ $or: [own, { actorId: id }] }), M.AIConversation.deleteMany(own), M.AIMessage.deleteMany({ conversationId: { $in: ai.map((a) => a._id) } }), M.AIUsage.deleteMany(own),
     Follow.deleteMany({ $or: [{ from: id }, { to: id }] }), Block.deleteMany({ $or: [{ from: id }, { to: id }] }), Mute.deleteMany({ $or: [{ from: id }, { to: id }] }),
     M.Session.deleteMany(own), M.PushToken.deleteMany(own), M.VerificationCode.deleteMany(own), M.Report.deleteMany({ reporterId: id }), Profile.deleteOne({ _id: id }), User.deleteOne({ _id: id }),

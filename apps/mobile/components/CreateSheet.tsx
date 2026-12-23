@@ -10,7 +10,7 @@ const MAIN: { icon: LucideIcon; label: string; bg: string; onPress: () => void }
 ];
 const MORE: { icon: LucideIcon; label: string; hint: string; onPress?: () => void }[] = [
   { icon: Lightbulb, label: 'Write thought', hint: 'Text only', onPress: go('text') }, { icon: ChartNoAxesColumn, label: 'Create poll', hint: 'Two to four options', onPress: go('poll') }, { icon: MonitorPlay, label: 'Upload long video', hint: 'Up to 10 minutes', onPress: go('video') },
-  { icon: Camera, label: 'Capture snap', hint: 'Not built yet. Planned for phase 2.' }, { icon: CirclePlus, label: 'Add story', hint: 'Not built yet. Planned for phase 2.' }, { icon: Radio, label: 'Go live', hint: 'Not built yet. Planned for phase 3.' },
+  { icon: Camera, label: 'Capture snap', hint: 'Opens once, for one person', onPress: () => router.push('/create/snap') }, { icon: CirclePlus, label: 'Add story', hint: 'Visible for 24 hours', onPress: () => router.push('/create/story') }, { icon: Radio, label: 'Go live', hint: 'Not built yet. It needs a streaming service.' },
 ];
 export function CreateSheet() {
   const open = useUi((s) => s.createOpen), set = useUi((s) => s.setCreateOpen), { c } = useTheme();

@@ -2,7 +2,7 @@ import type { z } from 'zod';
 import type { Types } from 'mongoose';
 import { extractHashtags, extractMentions, LIMITS } from '@vybex/shared';
 import type { createPostBody } from '@vybex/validation';
-import { Bookmark, Comment, Engagement, Hashtag, HiddenPost, Media, PollVote, Post, Profile, Reaction } from '../models/index.js';
+import { Bookmark, Comment, Community, Playlist, PlaylistItem, WatchHistory, Engagement, Hashtag, HiddenPost, Media, PollVote, Post, Profile, Reaction } from '../models/index.js';
 import { isDuplicate } from '../config/db.js';
 import { redis } from '../config/redis.js';
 import { badRequest, conflict, forbidden, notFound } from '../utils/errors.js';
@@ -40,7 +40,7 @@ async function countTags(tags: string[], by: 1 | -1) {
 export async function createPost(userId: string, b: z.output<typeof createPostBody>, v: Viewer) {
   const me = (await Profile.findById(userId).lean())!;
   if (b.text.length > 20 && await Post.exists({ authorId: userId, text: b.text, status: { $ne: 'removed' }, createdAt: { $gt: new Date(Date.now() - 600_000) } })) throw conflict('You just posted this. Change it or wait a few minutes.', 'duplicate_post');
-  const media = await Media.find({ _id: { $in: b.mediaIds }, ownerId: userId }).lean();
+  const media = await Media.find({ _id: { $in: b.mediaIds }, ownerId: userId, isPrivate: { $ne: true } }).lean();
   if (media.length !== new Set(b.mediaIds).size) throw badRequest('One of the files is missing. Upload it again.', 'media_missing');
   const wants = b.kind === 'video' || b.kind === 'short' ? 'video' : 'image';
   if (media.some((m) => m.type !== wants)) throw badRequest(wants === 'video' ? 'Add a video file' : 'Add image files only', 'media_type');
@@ -48,11 +48,15 @@ export async function createPost(userId: string, b: z.output<typeof createPostBo
   if (b.kind === 'short' && (media[0]!.durationMs ?? 0) > LIMITS.shortSeconds * 1000 + 500) throw badRequest('Shorts can be up to 3 minutes long', 'short_too_long');
   let quoted: PostDoc | null = null;
   if (b.quoteOf) { quoted = await visiblePost(b.quoteOf, v); if (quoted.audience !== 'public' && String(quoted.authorId) !== userId) throw forbidden('This post can only be seen by followers, so it cannot be quoted'); }
-  const hashtags = extractHashtags(b.text);
+  let parent: PostDoc | null = null;
+  if (b.remixOf) { parent = await visiblePost(b.remixOf, v); if (parent.kind !== 'meme' || parent.audience !== 'public' || parent.allowRemix === false) throw forbidden('The creator does not allow remixes of this meme', 'remix_not_allowed'); }
+  let audience: 'public' | 'followers' | 'community' = me.isPrivate ? 'followers' : b.visibility;
+  if (b.communityId) { if (!v.communities.has(b.communityId)) throw forbidden('Join this community before you post in it', 'not_a_member'); const g = (await Community.findById(b.communityId, 'isPrivate').lean())!; audience = g.isPrivate || me.isPrivate ? 'community' : 'public'; }
+  const hashtags = extractHashtags([b.text, ...b.thread].join(' '));
   const topics = b.kind === 'meme' ? [...new Set(['memes' as const, ...b.topics])].slice(0, 3) : b.topics;
   const doc = await Post.create({
     authorId: userId, kind: b.kind, text: b.text, mediaIds: b.mediaIds, topics, hashtags, country: me.country, altText: b.altText ?? null, aiAssisted: b.aiAssisted,
-    memeCategory: b.kind === 'meme' ? b.memeCategory ?? 'everyday' : null, visibility: b.visibility, audience: me.isPrivate ? 'followers' : b.visibility,
+    memeCategory: b.kind === 'meme' ? b.memeCategory ?? 'everyday' : null, visibility: b.visibility, audience, thread: b.thread, title: b.kind === 'video' ? b.title || null : null, allowRemix: b.allowRemix, ...(b.communityId ? { communityId: b.communityId } : {}), ...(parent ? { remixOf: parent._id, remixRoot: parent.remixRoot ?? parent._id } : {}),
     status: media.some((m) => m.status === 'processing') ? 'processing' : 'active', ...(b.quoteOf ? { quoteOf: b.quoteOf } : {}), isDemo: me.isDemo,
     poll: b.poll ? { options: b.poll.options.map((text) => ({ text })), endsAt: new Date(Date.now() + b.poll.hours * 36e5) } : null,
   });
@@ -62,6 +66,8 @@ export async function createPost(userId: string, b: z.output<typeof createPostBo
   await Promise.all([Media.updateMany({ _id: { $in: b.mediaIds } }, { inUse: true }), Profile.updateOne({ _id: userId }, { $inc: { 'counts.posts': 1 } }), countTags(hashtags, 1)]);
   const p = (await Post.findById(id).lean())!;
   await record(userId, p, 'post');
+  if (b.communityId) await Community.updateOne({ _id: b.communityId }, { $inc: { posts: 1 } });
+  if (parent) { await Post.updateOne({ _id: parent._id }, { $inc: { remixes: 1 } }); await notify({ userId: String(parent.authorId), actorId: userId, type: 'remix', postId: id, text: b.text, once: id }); }
   if (quoted) await notify({ userId: String(quoted.authorId), actorId: userId, type: 'quote', postId: id, text: b.text, once: id });
   await mention(b.text, userId, p, id);
   return (await presentPosts([p], v))[0]!;
@@ -70,7 +76,7 @@ export async function editPost(id: string, v: Viewer, text: string) {
   const p = await visiblePost(id, v);
   if (String(p.authorId) !== v.id) throw forbidden('Only the author can edit a post');
   if (!text && (p.kind === 'poll' || (p.kind === 'text' && !p.quoteOf))) throw badRequest('Write something first');
-  const tags = extractHashtags(text);
+  const tags = extractHashtags([text, ...p.thread].join(' '));
   await Promise.all([countTags(p.hashtags.filter((t) => !tags.includes(t)), -1), countTags(tags.filter((t) => !p.hashtags.includes(t)), 1), Engagement.updateMany({ postId: id }, { tags })]);
   const n = (await Post.findByIdAndUpdate(id, { text, hashtags: tags, editedAt: new Date() }, { returnDocument: 'after' }).lean())!;
   await mention(text, v.id!, n, id);
@@ -83,7 +89,8 @@ export async function removePost(id: string) {
   if (p.repostOf) return;
   await Promise.all([
     Profile.updateOne({ _id: p.authorId }, { $inc: { 'counts.posts': -1 } }), countTags(p.hashtags, -1), Media.updateMany({ _id: { $in: p.mediaIds } }, { inUse: false }),
-    Post.deleteMany({ repostOf: id }), Engagement.deleteMany({ postId: id }), Bookmark.deleteMany({ postId: id }),
+    Post.deleteMany({ repostOf: id }), Engagement.deleteMany({ postId: id }), Bookmark.deleteMany({ postId: id }), PlaylistItem.find({ postId: id }).lean().then((r) => Promise.all(r.map((x) => Playlist.updateOne({ _id: x.playlistId }, { $inc: { items: -1 } })))).then(() => PlaylistItem.deleteMany({ postId: id })),
+    p.communityId ? Community.updateOne({ _id: p.communityId }, { $inc: { posts: -1 } }) : null, p.remixOf ? Post.updateOne({ _id: p.remixOf }, { $inc: { remixes: -1 } }) : null, WatchHistory.deleteMany({ postId: id }),
   ]);
 }
 export async function deletePost(id: string, v: Viewer) {
@@ -91,6 +98,12 @@ export async function deletePost(id: string, v: Viewer) {
   if (!p || p.status === 'removed') throw notFound('This post is not available');
   if (String(p.authorId) !== v.id) throw forbidden('Only the author can delete a post');
   await removePost(id);
+}
+/** The whole family of a meme, oldest first. */
+export async function memeChain(id: string, v: Viewer) {
+  const p = await visiblePost(id, v), root = p.remixRoot ?? p._id;
+  const rows = await Post.find({ $or: [{ _id: root }, { remixRoot: root }], status: 'active' }).sort({ _id: 1 }).limit(200).lean(), shown = await presentPosts(rows, v), ids = new Set(shown.map((x) => x.id)), up = new Map(rows.map((r) => [String(r._id), r.remixOf ? String(r.remixOf) : null]));
+  return { items: shown.map((post) => { const q = up.get(post.id) ?? null; return { post, parentId: q && ids.has(q) ? q : null }; }) };
 }
 export async function likePost(id: string, v: Viewer, on: boolean) {
   const p = await visiblePost(id, v), me = v.id!;

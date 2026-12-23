@@ -13,6 +13,8 @@ const userSchema = new Schema({
   status: { type: String, enum: ['active', 'suspended', 'deleting'], default: 'active', index: true },
   suspendedReason: { type: String, default: null },
   deleteAfter: { type: Date, default: null },
+  /** Encrypted. `totpPending` becomes `totpSecret` once a first code is confirmed. */
+  totpSecret: { type: String, default: null }, totpPending: { type: String, default: null }, totpLast: { type: Number, default: 0 }, backupCodes: { type: [String], default: [] },
   isDemo: { type: Boolean, default: false },
 }, { timestamps: true });
 userSchema.index({ googleSub: 1 }, { unique: true, partialFilterExpression: { googleSub: { $type: 'string' } } });
@@ -35,7 +37,7 @@ const profileSchema = new Schema({
     messages: { type: String, enum: ['everyone', 'following', 'none'], default: 'everyone' },
     showActivity: { type: Boolean, default: true }, personalization: { type: Boolean, default: true }, pushEnabled: { type: Boolean, default: false },
   },
-  counts: { posts: { type: Number, default: 0 }, followers: { type: Number, default: 0 }, following: { type: Number, default: 0 } },
+  counts: { posts: { type: Number, default: 0 }, followers: { type: Number, default: 0 }, following: { type: Number, default: 0 }, subscribers: { type: Number, default: 0 }, wins: { type: Number, default: 0 } },
   isDemo: { type: Boolean, default: false },
 }, { timestamps: true });
 profileSchema.index({ displayName: 'text', username: 'text', bio: 'text' }, { weights: { username: 8, displayName: 5, bio: 1 }, language_override: 'textLang', default_language: 'none' });
@@ -81,4 +83,10 @@ export const Block = model('Block', blockSchema);
 const muteSchema = new Schema({ ...pair }, { timestamps: true });
 muteSchema.index({ from: 1, to: 1 }, { unique: true });
 export const Mute = model('Mute', muteSchema);
+const closeSchema = new Schema({ ...pair }, { timestamps: true });
+closeSchema.index({ from: 1, to: 1 }, { unique: true }); closeSchema.index({ to: 1 });
+export const CloseFriend = model('CloseFriend', closeSchema);
+const subscriptionSchema = new Schema({ ...pair }, { timestamps: true });
+subscriptionSchema.index({ from: 1, to: 1 }, { unique: true }); subscriptionSchema.index({ to: 1 });
+export const Subscription = model('Subscription', subscriptionSchema);
 export { DAY };

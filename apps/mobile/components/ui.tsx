@@ -1,7 +1,6 @@
 import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router } from 'expo-router';
 import { BadgeCheck, ChevronLeft, CircleAlert, type LucideIcon, X } from 'lucide-react-native';
 import { type ReactNode, useEffect, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Switch, Text, TextInput, type TextInputProps, useWindowDimensions, View } from 'react-native';
@@ -13,6 +12,7 @@ import type { UserCard } from '@vybex/shared';
 import { mediaUrl } from '@/services/api';
 import { useUi } from '@/store/ui';
 import { ThemeScope, useTheme } from '@/theme/theme';
+import { goBack } from '@/utils/nav';
 
 export const tap = (style: 'light' | 'success' = 'light') => { if (Platform.OS === 'web') return; void (style === 'success' ? Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success) : Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)).catch(() => undefined); };
 
@@ -46,7 +46,7 @@ export function Avatar({ user, size = 40 }: { user: Pick<UserCard, 'avatarUrl' |
 export function Name({ user, className = 'text-[15px]' }: { user: UserCard; className?: string }) { return <View className="shrink flex-row items-center gap-1"><Text numberOfLines={1} className={`shrink font-bold text-text ${className}`}>{user.displayName}</Text>{user.isVerified && <BadgeCheck size={15} color="#fff" fill="#387BFF" accessibilityLabel="Verified" />}</View>; }
 export function Header({ title, right, onBack, sub }: { title?: string; right?: ReactNode; onBack?: () => void; sub?: ReactNode }) {
   const top = useSafeAreaInsets().top;
-  return <View className="bg-bg" style={{ paddingTop: top }}><View className="h-14 flex-row items-center gap-1 px-2"><IconButton icon={ChevronLeft} size={27} label="Back" onPress={onBack ?? (() => (router.canGoBack() ? router.back() : router.replace('/')))} /><View className="flex-1">{sub ?? <Text accessibilityRole="header" numberOfLines={1} className="font-bold text-lg text-text">{title}</Text>}</View>{right}</View></View>;
+  return <View className="bg-bg" style={{ paddingTop: top }}><View className="h-14 flex-row items-center gap-1 px-2"><IconButton icon={ChevronLeft} size={27} label="Back" onPress={onBack ?? (() => goBack())} /><View className="flex-1">{sub ?? <Text accessibilityRole="header" numberOfLines={1} className="font-bold text-lg text-text">{title}</Text>}</View>{right}</View></View>;
 }
 export function Field({ label, error, hint, className = '', ...p }: TextInputProps & { label: string; error?: string; hint?: string }) {
   const { c, isLight } = useTheme(); const [on, setOn] = useState(false);

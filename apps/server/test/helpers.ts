@@ -39,6 +39,6 @@ export async function signup(username: string, o: { dob?: string; verify?: boole
   return { id: me.body.id, username, token, refresh: r.body.refreshToken, email, as: (m, p, b) => call(m, p, b, token) };
 }
 export const png = (color = '#8B5CF6') => sharp({ create: { width: 640, height: 480, channels: 3, background: color } }).withExif({ IFD0: { Copyright: 'secret-location-note' } }).jpeg().toBuffer();
-export const uploadFile = (u: TestUser, buf: Buffer | string, name = 'a.jpg') => { n++; return request(http).post('/api/media').set('X-Forwarded-For', ip()).set('Authorization', `Bearer ${u.token}`).attach('file', buf, name); };
+export const uploadFile = (u: TestUser, buf: Buffer | string, name = 'a.jpg', purpose = 'post') => { n++; return request(http).post(`/api/media?purpose=${purpose}`).set('X-Forwarded-For', ip()).set('Authorization', `Bearer ${u.token}`).attach('file', buf, name); };
 export const text = (t: string, more: object = {}) => ({ kind: 'text', text: t, ...more });
 export const until = async <T>(fn: () => Promise<T | null | false | undefined>, ms = 20_000): Promise<T> => { const end = Date.now() + ms; for (;;) { const v = await fn(); if (v) return v; if (Date.now() > end) throw new Error('timed out'); await new Promise((r) => setTimeout(r, 100)); } };

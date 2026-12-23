@@ -19,6 +19,8 @@ add('get', '/me/follow-requests', 'People waiting to follow you', {}, async ({ u
 add('post', '/me/follow-requests/:id', 'Accept a follow request', {}, async ({ user, params }) => users.answerRequest(user.id, params.id!, true));
 add('delete', '/me/follow-requests/:id', 'Decline a follow request', {}, async ({ user, params }) => users.answerRequest(user.id, params.id!, false));
 add('put', '/me/push-token', 'Register this device for push', { body: z.object({ token: z.string().regex(/^Expo(nent)?PushToken\[.+\]$/) }) }, async ({ user, body }) => { await PushToken.deleteMany({ $or: [{ token: body.token }, { sessionId: user.sid }] }); await PushToken.create({ userId: user.id, sessionId: user.sid, token: body.token }); });
+add('get', '/me/close-friends', 'Your followers, and who is a close friend', {}, async ({ user }) => users.closeFriends(user.id));
+for (const on of [true, false]) add(on ? 'post' : 'delete', '/me/close-friends/:id', on ? 'Add a close friend' : 'Remove a close friend', {}, async ({ user, params }) => users.setClose(user.id, params.id!, on));
 add('get', '/suggestions', 'Accounts you may like', {}, async ({ user }) => users.suggestions(user.id));
 add('get', '/by-name/:username', 'Open a profile', { params: byName }, async ({ user, params }) => users.getProfile(params.username, await loadViewer(user.id)));
 add('get', '/by-name/:username/posts', 'Posts on a profile', { params: byName, query: pageQuery.extend({ tab: z.enum(['posts', 'shorts', 'videos', 'memes', 'thoughts']).default('posts') }) }, async ({ user, params, query }) => {
@@ -30,6 +32,8 @@ add('get', '/by-name/:username/posts', 'Posts on a profile', { params: byName, q
 for (const dir of ['followers', 'following'] as const) add('get', `/by-name/:username/${dir}`, `List ${dir}`, { params: byName, query: pageQuery }, async ({ user, params, query }) => users.listFollows(params.username, dir, query, await loadViewer(user.id)));
 add('post', '/:id/follow', 'Follow, or ask to follow a private account', { auth: 'verified', limit: social }, async ({ user, params }) => users.follow(user.id, params.id!));
 add('delete', '/:id/follow', 'Unfollow', { limit: social }, async ({ user, params }) => users.unfollow(user.id, params.id!));
+add('post', '/:id/subscribe', 'Subscribe to videos', { auth: 'verified', limit: social }, async ({ user, params }) => users.subscribe(user.id, params.id!, true));
+add('delete', '/:id/subscribe', 'Unsubscribe', { limit: social }, async ({ user, params }) => users.subscribe(user.id, params.id!, false));
 add('post', '/:id/block', 'Block', {}, async ({ user, params }) => users.block(user.id, params.id!));
 add('delete', '/:id/block', 'Unblock', {}, async ({ user, params }) => users.unblock(user.id, params.id!));
 add('post', '/:id/mute', 'Mute', {}, async ({ user, params }) => users.mute(user.id, params.id!, true));

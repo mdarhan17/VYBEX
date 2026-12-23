@@ -974,6 +974,10 @@
          "deviceName": {
           "type": "string",
           "maxLength": 80
+         },
+         "otp": {
+          "type": "string",
+          "maxLength": 20
          }
         },
         "required": [
@@ -1030,6 +1034,10 @@
          "dateOfBirth": {
           "type": "string",
           "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+         },
+         "otp": {
+          "type": "string",
+          "maxLength": 20
          }
         },
         "required": [
@@ -1085,6 +1093,10 @@
          "dateOfBirth": {
           "type": "string",
           "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+         },
+         "otp": {
+          "type": "string",
+          "maxLength": 20
          }
         },
         "required": [
@@ -1315,6 +1327,136 @@
       }
      }
     },
+    "responses": {
+     "200": {
+      "description": "Success (204 when there is nothing to return)"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/auth/2fa/setup": {
+   "post": {
+    "tags": [
+     "auth"
+    ],
+    "summary": "Start two-factor setup",
+    "description": "Access: verified",
+    "parameters": [],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (204 when there is nothing to return)"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/auth/2fa/enable": {
+   "post": {
+    "tags": [
+     "auth"
+    ],
+    "summary": "Confirm the first code and get backup codes",
+    "description": "Access: verified",
+    "parameters": [],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "code": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 20
+         }
+        },
+        "required": [
+         "code"
+        ]
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (204 when there is nothing to return)"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/auth/2fa/disable": {
+   "post": {
+    "tags": [
+     "auth"
+    ],
+    "summary": "Turn two-factor off",
+    "description": "Access: user",
+    "parameters": [],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "code": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 20
+         }
+        },
+        "required": [
+         "code"
+        ]
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
     "responses": {
      "200": {
       "description": "Success (204 when there is nothing to return)"
@@ -1899,6 +2041,14 @@
          "sharedPostId": {
           "type": "string",
           "pattern": "^[0-9a-f]{24}$"
+         },
+         "mediaId": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{24}$"
+         },
+         "snap": {
+          "default": false,
+          "type": "boolean"
          }
         },
         "required": [
@@ -1968,6 +2118,46 @@
       }
      }
     },
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (204 when there is nothing to return)"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/conversations/messages/{messageId}/open": {
+   "post": {
+    "tags": [
+     "conversations"
+    ],
+    "summary": "Open a snap, once",
+    "description": "Access: user",
+    "parameters": [
+     {
+      "name": "messageId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{24}$"
+      }
+     }
+    ],
     "security": [
      {
       "bearer": []
@@ -2095,7 +2285,24 @@
     ],
     "summary": "Upload one image or video in the \"file\" field",
     "description": "Access: verified",
-    "parameters": [],
+    "parameters": [
+     {
+      "name": "purpose",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "default": "post",
+       "type": "string",
+       "enum": [
+        "post",
+        "chat",
+        "voice",
+        "story",
+        "snap"
+       ]
+      }
+     }
+    ],
     "requestBody": {
      "required": true,
      "content": {
@@ -2977,6 +3184,32 @@
           "type": "string",
           "pattern": "^[0-9a-f]{24}$"
          },
+         "title": {
+          "type": "string",
+          "maxLength": 100
+         },
+         "thread": {
+          "default": [],
+          "maxItems": 9,
+          "type": "array",
+          "items": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 2200
+          }
+         },
+         "communityId": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{24}$"
+         },
+         "remixOf": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{24}$"
+         },
+         "allowRemix": {
+          "default": true,
+          "type": "boolean"
+         },
          "poll": {
           "type": "object",
           "properties": {
@@ -3478,6 +3711,46 @@
      "posts"
     ],
     "summary": "Undo repost",
+    "description": "Access: user",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{24}$"
+      }
+     }
+    ],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (204 when there is nothing to return)"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/posts/{id}/chain": {
+   "get": {
+    "tags": [
+     "posts"
+    ],
+    "summary": "A meme and all its remixes",
     "description": "Access: user",
     "parameters": [
      {
@@ -4390,6 +4663,1636 @@
     }
    }
   },
+  "/api/stories": {
+   "get": {
+    "tags": [
+     "stories"
+    ],
+    "summary": "Stories from you and people you follow",
+    "description": "Access: user",
+    "parameters": [],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (204 when there is nothing to return)"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "stories"
+    ],
+    "summary": "Add a story for 24 hours",
+    "description": "Access: verified",
+    "parameters": [],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "mediaId": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{24}$"
+         },
+         "caption": {
+          "default": "",
+          "type": "string",
+          "maxLength": 200
+         },
+         "audience": {
+          "default": "followers",
+          "type": "string",
+          "enum": [
+           "followers",
+           "close"
+          ]
+         }
+        },
+        "required": [
+         "mediaId"
+        ]
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Success (204 when there is nothing to return)"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/stories/{id}": {
+   "delete": {
+    "tags": [
+     "stories"
+    ],
+    "summary": "Delete your story",
+    "description": "Access: user",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{24}$"
+      }
+     }
+    ],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (204 when there is nothing to return)"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/stories/{id}/view": {
+   "post": {
+    "tags": [
+     "stories"
+    ],
+    "summary": "Mark a story as seen",
+    "description": "Access: user",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{24}$"
+      }
+     }
+    ],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (204 when there is nothing to return)"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/stories/{id}/reaction": {
+   "put": {
+    "tags": [
+     "stories"
+    ],
+    "summary": "React to a story",
+    "description": "Access: verified",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{24}$"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "reaction": {
+          "anyOf": [
+           {
+            "type": "string",
+            "enum": [
+             "heart",
+             "laugh",
+             "wow",
+             "sad",
+             "fire"
+            ]
+           },
+           {
+            "type": "null"
+           }
+          ]
+         }
+        },
+        "required": [
+         "reaction"
+        ]
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (204 when there is nothing to return)"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/stories/{id}/reply": {
+   "post": {
+    "tags": [
+     "stories"
+    ],
+    "summary": "Reply to a story in chat",
+    "description": "Access: verified",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{24}$"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+         },
+         "clientId": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 64
+         }
+        },
+        "required": [
+         "text",
+         "clientId"
+        ]
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (204 when there is nothing to return)"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/stories/{id}/viewers": {
+   "get": {
+    "tags": [
+     "stories"
+    ],
+    "summary": "Who saw your story",
+    "description": "Access: user",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{24}$"
+      }
+     }
+    ],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (204 when there is nothing to return)"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/communities": {
+   "get": {
+    "tags": [
+     "communities"
+    ],
+    "summary": "Your communities and others to join",
+    "description": "Access: user",
+    "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "default": "",
+       "type": "string",
+       "maxLength": 60
+      }
+     }
+    ],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (204 when there is nothing to return)"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "communities"
+    ],
+    "summary": "Create a community",
+    "description": "Access: verified",
+    "parameters": [],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "name": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 40
+         },
+         "slug": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 30,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+         },
+         "description": {
+          "default": "",
+          "type": "string",
+          "maxLength": 300
+         },
+         "rules": {
+          "default": [],
+          "maxItems": 10,
+          "type": "array",
+          "items": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 200
+          }
+         },
+         "isPrivate": {
+          "default": false,
+          "type": "boolean"
+         }
+        },
+        "required": [
+         "name",
+         "slug"
+        ]
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Success (204 when there is nothing to return)"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/communities/{slug}": {
+   "get": {
+    "tags": [
+     "communities"
+    ],
+    "summary": "One community",
+    "description": "Access: user",
+    "parameters": [
+     {
+      "name": "slug",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "minLength": 3,
+       "maxLength": 30
+      }
+     }
+    ],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (204 when there is nothing to return)"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "patch": {
+    "tags": [
+     "communities"
+    ],
+    "summary": "Change name, description or rules",
+    "description": "Access: user",
+    "parameters": [
+     {
+      "name": "slug",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "minLength": 3,
+       "maxLength": 30
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "name": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 40
+         },
+         "description": {
+          "default": "",
+          "type": "string",
+          "maxLength": 300
+         },
+         "rules": {
+          "default": [],
+          "maxItems": 10,
+          "type": "array",
+          "items": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 200
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (204 when there is nothing to return)"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/communities/{slug}/join": {
+   "post": {
+    "tags": [
+     "communities"
+    ],
+    "summary": "Join, or ask to join a private community",
+    "description": "Access: verified",
+    "parameters": [
+     {
+      "name": "slug",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "minLength": 3,
+       "maxLength": 30
+      }
+     }
+    ],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (204 when there is nothing to return)"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "communities"
+    ],
+    "summary": "Leave",
+    "description": "Access: user",
+    "parameters": [
+     {
+      "name": "slug",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "minLength": 3,
+       "maxLength": 30
+      }
+     }
+    ],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (204 when there is nothing to return)"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/communities/{slug}/posts": {
+   "get": {
+    "tags": [
+     "communities"
+    ],
+    "summary": "Posts in a community",
+    "description": "Access: user",
+    "parameters": [
+     {
+      "name": "slug",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "minLength": 3,
+       "maxLength": 30
+      }
+     },
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "maxLength": 200
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "default": 20,
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 50
+      }
+     }
+    ],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (204 when there is nothing to return)"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/communities/{slug}/posts/{id}": {
+   "delete": {
+    "tags": [
+     "communities"
+    ],
+    "summary": "Remove a post as moderator",
+    "description": "Access: user",
+    "parameters": [
+     {
+      "name": "slug",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "minLength": 3,
+       "maxLength": 30
+      }
+     },
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{24}$"
+      }
+     }
+    ],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (204 when there is nothing to return)"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/communities/{slug}/members": {
+   "get": {
+    "tags": [
+     "communities"
+    ],
+    "summary": "Members, requests or bans",
+    "description": "Access: user",
+    "parameters": [
+     {
+      "name": "slug",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "minLength": 3,
+       "maxLength": 30
+      }
+     },
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "maxLength": 200
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "default": 20,
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 50
+      }
+     },
+     {
+      "name": "state",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "default": "active",
+       "type": "string",
+       "enum": [
+        "active",
+        "requested",
+        "banned"
+       ]
+      }
+     }
+    ],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (204 when there is nothing to return)"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/communities/{slug}/members/{id}": {
+   "post": {
+    "tags": [
+     "communities"
+    ],
+    "summary": "Approve, remove, ban or promote someone",
+    "description": "Access: user",
+    "parameters": [
+     {
+      "name": "slug",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "minLength": 3,
+       "maxLength": 30
+      }
+     },
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{24}$"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "action": {
+          "type": "string",
+          "enum": [
+           "approve",
+           "remove",
+           "ban",
+           "unban",
+           "make_moderator",
+           "remove_moderator"
+          ]
+         }
+        },
+        "required": [
+         "action"
+        ]
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (204 when there is nothing to return)"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/communities/{slug}/leaderboard": {
+   "get": {
+    "tags": [
+     "communities"
+    ],
+    "summary": "Most liked members in 30 days",
+    "description": "Access: user",
+    "parameters": [
+     {
+      "name": "slug",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "minLength": 3,
+       "maxLength": 30
+      }
+     }
+    ],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (204 when there is nothing to return)"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/battles": {
+   "get": {
+    "tags": [
+     "battles"
+    ],
+    "summary": "Challenges, open battles and results",
+    "description": "Access: user",
+    "parameters": [],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (204 when there is nothing to return)"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "battles"
+    ],
+    "summary": "Challenge someone with one of your memes",
+    "description": "Access: verified",
+    "parameters": [],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "opponent": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 24,
+          "pattern": "^[a-z0-9_](?:[a-z0-9_.]*[a-z0-9_])$"
+         },
+         "postId": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{24}$"
+         },
+         "theme": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+         },
+         "hours": {
+          "default": 24,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 72
+         }
+        },
+        "required": [
+         "opponent",
+         "postId",
+         "theme"
+        ]
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Success (204 when there is nothing to return)"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/battles/daily": {
+   "get": {
+    "tags": [
+     "battles"
+    ],
+    "summary": "Theme of the day and its best memes",
+    "description": "Access: user",
+    "parameters": [],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (204 when there is nothing to return)"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/battles/leaderboard": {
+   "get": {
+    "tags": [
+     "battles"
+    ],
+    "summary": "Most battle wins",
+    "description": "Access: user",
+    "parameters": [],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (204 when there is nothing to return)"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/battles/{id}/answer": {
+   "post": {
+    "tags": [
+     "battles"
+    ],
+    "summary": "Accept with a meme, or decline with null",
+    "description": "Access: verified",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{24}$"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "postId": {
+          "anyOf": [
+           {
+            "type": "string",
+            "pattern": "^[0-9a-f]{24}$"
+           },
+           {
+            "type": "null"
+           }
+          ]
+         }
+        },
+        "required": [
+         "postId"
+        ]
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (204 when there is nothing to return)"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/battles/{id}/vote": {
+   "post": {
+    "tags": [
+     "battles"
+    ],
+    "summary": "Vote",
+    "description": "Access: verified",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{24}$"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "choice": {
+          "type": "string",
+          "enum": [
+           "a",
+           "b"
+          ]
+         }
+        },
+        "required": [
+         "choice"
+        ]
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (204 when there is nothing to return)"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/playlists/of/{username}": {
+   "get": {
+    "tags": [
+     "playlists"
+    ],
+    "summary": "Playlists on a profile",
+    "description": "Access: user",
+    "parameters": [
+     {
+      "name": "username",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "minLength": 3,
+       "maxLength": 24,
+       "pattern": "^[a-z0-9_](?:[a-z0-9_.]*[a-z0-9_])$"
+      }
+     }
+    ],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (204 when there is nothing to return)"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/playlists": {
+   "post": {
+    "tags": [
+     "playlists"
+    ],
+    "summary": "Create a playlist",
+    "description": "Access: verified",
+    "parameters": [],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+         },
+         "isPublic": {
+          "default": true,
+          "type": "boolean"
+         }
+        },
+        "required": [
+         "title"
+        ]
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Success (204 when there is nothing to return)"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/playlists/history": {
+   "get": {
+    "tags": [
+     "playlists"
+    ],
+    "summary": "Videos you watched",
+    "description": "Access: user",
+    "parameters": [],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (204 when there is nothing to return)"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "playlists"
+    ],
+    "summary": "Clear watch history",
+    "description": "Access: user",
+    "parameters": [],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (204 when there is nothing to return)"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/playlists/history/{postId}": {
+   "put": {
+    "tags": [
+     "playlists"
+    ],
+    "summary": "Remember where you stopped",
+    "description": "Access: user",
+    "parameters": [
+     {
+      "name": "postId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{24}$"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "positionMs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 86400000
+         }
+        },
+        "required": [
+         "positionMs"
+        ]
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (204 when there is nothing to return)"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/playlists/{id}": {
+   "get": {
+    "tags": [
+     "playlists"
+    ],
+    "summary": "One playlist",
+    "description": "Access: user",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{24}$"
+      }
+     }
+    ],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (204 when there is nothing to return)"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "playlists"
+    ],
+    "summary": "Delete a playlist",
+    "description": "Access: user",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{24}$"
+      }
+     }
+    ],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (204 when there is nothing to return)"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/playlists/{id}/items/{postId}": {
+   "put": {
+    "tags": [
+     "playlists"
+    ],
+    "summary": "Add a video",
+    "description": "Access: user",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{24}$"
+      }
+     },
+     {
+      "name": "postId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{24}$"
+      }
+     }
+    ],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (204 when there is nothing to return)"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "playlists"
+    ],
+    "summary": "Remove a video",
+    "description": "Access: user",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{24}$"
+      }
+     },
+     {
+      "name": "postId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{24}$"
+      }
+     }
+    ],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (204 when there is nothing to return)"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/users/me": {
    "get": {
     "tags": [
@@ -4855,6 +6758,114 @@
     }
    }
   },
+  "/api/users/me/close-friends": {
+   "get": {
+    "tags": [
+     "users"
+    ],
+    "summary": "Your followers, and who is a close friend",
+    "description": "Access: user",
+    "parameters": [],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (204 when there is nothing to return)"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/users/me/close-friends/{id}": {
+   "post": {
+    "tags": [
+     "users"
+    ],
+    "summary": "Add a close friend",
+    "description": "Access: user",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{24}$"
+      }
+     }
+    ],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (204 when there is nothing to return)"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "users"
+    ],
+    "summary": "Remove a close friend",
+    "description": "Access: user",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{24}$"
+      }
+     }
+    ],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (204 when there is nothing to return)"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/users/suggestions": {
    "get": {
     "tags": [
@@ -5173,6 +7184,84 @@
      "users"
     ],
     "summary": "Unfollow",
+    "description": "Access: user",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{24}$"
+      }
+     }
+    ],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (204 when there is nothing to return)"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/users/{id}/subscribe": {
+   "post": {
+    "tags": [
+     "users"
+    ],
+    "summary": "Subscribe to videos",
+    "description": "Access: verified",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{24}$"
+      }
+     }
+    ],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success (204 when there is nothing to return)"
+     },
+     "default": {
+      "description": "Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "users"
+    ],
+    "summary": "Unsubscribe",
     "description": "Access: user",
     "parameters": [
      {

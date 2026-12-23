@@ -1,5 +1,4 @@
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
 import { Camera } from 'lucide-react-native';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Pressable, ScrollView, Text, View } from 'react-native';
@@ -12,10 +11,11 @@ import { useSession } from '@/store/session';
 import { toast } from '@/store/ui';
 import { cap } from '@/utils/format';
 import { pickImages } from '@/utils/media';
+import { goBack } from '@/utils/nav';
 export default function EditProfile() {
   const me = useSession((s) => s.me)!, update = useSession((s) => s.update), [name, setName] = useState(me.displayName), [bio, setBio] = useState(me.bio), [link, setLink] = useState(me.links[0] ?? ''), [likes, setLikes] = useState(me.interests), [language, setLanguage] = useState(me.language), [country, setCountry] = useState(me.country), [avatar, setAvatar] = useState<LocalFile | null>(null), [cover, setCover] = useState<LocalFile | null>(null), [busy, setBusy] = useState(false);
   const choose = async (set: (f: LocalFile) => void, shape: [number, number]) => { try { const [f] = await pickImages(1, shape); if (f) set(f); } catch (e) { toast(errorText(e), 'error'); } };
-  const save = async () => { const url = link.trim() && !/^https?:\/\//i.test(link.trim()) ? `https://${link.trim()}` : link.trim(), body = { displayName: name, bio, links: url ? [url] : [], interests: likes, language, country }, ok = updateMeBody.safeParse(body); if (!ok.success) return toast(ok.error.issues[0]?.path[0] === 'links' ? 'That link does not look right' : ok.error.issues[0]!.message, 'error'); setBusy(true); try { const [a, b] = await Promise.all([avatar ? upload(avatar) : null, cover ? upload(cover) : null]); await update({ ...body, ...(a ? { avatarMediaId: a.id } : {}), ...(b ? { coverMediaId: b.id } : {}) }); void queryClient.invalidateQueries({ queryKey: ['profile'] }); void queryClient.invalidateQueries({ queryKey: ['posts'] }); toast('Changes saved'); router.back(); } catch (e) { toast(errorText(e), 'error'); setBusy(false); } };
+  const save = async () => { const url = link.trim() && !/^https?:\/\//i.test(link.trim()) ? `https://${link.trim()}` : link.trim(), body = { displayName: name, bio, links: url ? [url] : [], interests: likes, language, country }, ok = updateMeBody.safeParse(body); if (!ok.success) return toast(ok.error.issues[0]?.path[0] === 'links' ? 'That link does not look right' : ok.error.issues[0]!.message, 'error'); setBusy(true); try { const [a, b] = await Promise.all([avatar ? upload(avatar) : null, cover ? upload(cover) : null]); await update({ ...body, ...(a ? { avatarMediaId: a.id } : {}), ...(b ? { coverMediaId: b.id } : {}) }); void queryClient.invalidateQueries({ queryKey: ['profile'] }); void queryClient.invalidateQueries({ queryKey: ['posts'] }); toast('Changes saved'); goBack(); } catch (e) { toast(errorText(e), 'error'); setBusy(false); } };
   const src = cover?.uri ?? mediaUrl(me.coverUrl);
   return <View className="flex-1 bg-bg"><Header title="Edit profile" right={<Button small className="mr-3" label="Save changes" loading={busy} onPress={() => void save()} />} /><KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 60, width: '100%', maxWidth: 600, alignSelf: 'center' }}>
     <Pressable accessibilityRole="button" accessibilityLabel="Change cover image" onPress={() => void choose(setCover, [16, 7])} className="h-36 items-center justify-center bg-card">{src && <Image source={src} style={{ position: 'absolute', inset: 0 }} contentFit="cover" />}<View className="h-11 w-11 items-center justify-center rounded-full bg-black/55"><Camera size={19} color="#fff" /></View></Pressable>

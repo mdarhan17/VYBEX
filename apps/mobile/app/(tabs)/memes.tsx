@@ -2,12 +2,12 @@ import { FlashList } from '@shopify/flash-list';
 import { useQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { Heart, Laugh, Plus } from 'lucide-react-native';
+import { Heart, Laugh, Plus, Swords } from 'lucide-react-native';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MEME_CATEGORIES, type MemeCategory, type Post } from '@vybex/shared';
-import { Button, Chip, Empty, Failed, Name, Skeleton, Tabs } from '@/components/ui';
+import { Button, Chip, Empty, Failed, IconButton, Name, Skeleton, Tabs } from '@/components/ui';
 import { DoubleTapLike } from '@/features/posts/PostCard';
 import { usePosts, useRefresh } from '@/features/posts/PostList';
 import { api, mediaUrl } from '@/services/api';
@@ -25,7 +25,7 @@ export default function MemeVerse() {
   const q = usePosts(['memes', sort, cat ?? 'all'], '/feed/memes', { sort, category: cat ?? undefined }), day = useQuery({ queryKey: ['meme-of-day'], queryFn: () => api.get<{ post: Post | null }>('/feed/memes/of-the-day'), staleTime: 300_000 }), refresh = useRefresh(() => Promise.all([q.refetch(), day.refetch()])), best = day.data?.post, bm = best?.media[0];
   return (
     <View className="flex-1 bg-bg" style={{ paddingTop: top }}>
-      <View className="flex-row items-center justify-between px-4 pb-1 pt-2"><Text accessibilityRole="header" className="font-black text-[30px] tracking-tight text-text">MemeVerse</Text><Button small icon={Plus} label="Make a meme" onPress={() => router.push('/meme/templates')} /></View>
+      <View className="flex-row items-center justify-between px-4 pb-1 pt-2"><Text accessibilityRole="header" className="font-black text-[30px] tracking-tight text-text">MemeVerse</Text><View className="flex-row items-center gap-1"><IconButton icon={Swords} label="Meme battles" onPress={() => router.push('/battle')} /><Button small icon={Plus} label="Make a meme" onPress={() => router.push('/meme/templates')} /></View></View>
       <Tabs<Sort> items={[{ key: 'hot', label: 'Hot' }, { key: 'fresh', label: 'Fresh' }, { key: 'for-you', label: 'For you' }]} value={sort} onChange={setSort} />
       <FlashList key={`${sort}${cat}${cols}`} style={{ width: W, alignSelf: 'center' }} masonry numColumns={cols} data={flat(q.data)} keyExtractor={(p) => p.id} renderItem={({ item }) => <Tile post={item} w={(W - 16) / cols} />} contentContainerStyle={{ paddingHorizontal: 8 }} showsVerticalScrollIndicator={false} refreshControl={refresh} onEndReached={() => { if (q.hasNextPage && !q.isFetching) void q.fetchNextPage(); }}
         ListHeaderComponent={<View className="pb-2"><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2 px-2 py-3"><Chip label="All" active={!cat} onPress={() => setCat(null)} />{MEME_CATEGORIES.map((m) => <Chip key={m} label={cap(m)} active={cat === m} onPress={() => setCat(cat === m ? null : m)} />)}</ScrollView>

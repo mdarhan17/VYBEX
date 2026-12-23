@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { PublicConfig } from '@vybex/shared';
 import { LogoMark } from '@/components/Logo';
 import { Button } from '@/components/ui';
+import { GoogleButton, googleReady } from '@/features/auth/GoogleButton';
 import { api } from '@/services/api';
 import { useSession } from '@/store/session';
 import { ThemeScope } from '@/theme/theme';
@@ -26,8 +27,9 @@ export default function Welcome() {
         renderItem={({ item }) => <View style={{ width, height: h }} className="px-5"><View className="flex-1 items-center justify-center overflow-hidden rounded-[36px]" style={{ backgroundColor: item.bg }}><Image source={item.art} style={{ width: '86%', height: '86%' }} contentFit="contain" accessible={false} /></View><View className="gap-2 px-1 pb-4 pt-6"><Text className="font-black text-[30px] leading-9 tracking-tight text-text">{item.title}</Text><Text className="font-sans text-base leading-6 text-muted">{item.text}</Text></View></View>} />
       <View className="flex-row gap-1.5 px-6 pb-5" accessibilityLabel={`Page ${at + 1} of 3`}>{SLIDES.map((s, i) => <View key={s.title} className={`h-1.5 rounded-full ${i === at ? 'w-7 bg-text' : 'w-1.5 bg-line'}`} />)}</View>
       <View className="gap-3 px-6"><Button label="Create account" onPress={() => router.push('/register')} /><Button label="Log in" kind="quiet" onPress={() => router.push('/login')} />
-        <View className="flex-row gap-3"><Button className="flex-1" small kind="quiet" disabled label="Google" onPress={() => undefined} /><Button className="flex-1" small kind="quiet" disabled label="Apple" onPress={() => undefined} /><Button className="flex-1" small kind="quiet" disabled label="Phone" onPress={() => undefined} /></View>
-        <Text className="text-center font-sans text-[13px] leading-[18px] text-muted">{cfg?.auth.google || cfg?.auth.apple ? 'Google and Apple sign-in are ready on the server but not in this app version yet.' : 'Google, Apple and phone sign-in are not set up yet. Use your email.'}</Text></View>
+        {cfg?.auth.googleClientId && googleReady && <GoogleButton clientId={cfg.auth.googleClientId} />}
+        <View className="flex-row gap-3">{!(cfg?.auth.googleClientId && googleReady) && <Button className="flex-1" small kind="quiet" disabled label="Google" onPress={() => undefined} />}<Button className="flex-1" small kind="quiet" disabled label="Apple" onPress={() => undefined} /><Button className="flex-1" small kind="quiet" disabled label="Phone" onPress={() => undefined} /></View>
+        <Text className="text-center font-sans text-[13px] leading-[18px] text-muted">{cfg?.auth.googleClientId && googleReady ? 'Apple and phone sign-in are not available yet.' : 'Google, Apple and phone sign-in are not set up yet. Use your email.'}</Text></View>
     </View></ThemeScope>
   );
 }

@@ -1,0 +1,54 @@
+import { STORY_REACTIONS } from '@vybex/shared';
+import { battleBody, communityBody, objectId, pageQuery, storyBody, username, z } from '@vybex/validation';
+import * as battles from '../services/battles.js';
+import * as com from '../services/communities.js';
+import { filteredFeed } from '../services/feed.js';
+import * as lists from '../services/playlists.js';
+import * as stories from '../services/stories.js';
+import { getProfile } from '../services/users.js';
+import { loadViewer } from '../services/viewer.js';
+import { forbidden } from '../utils/errors.js';
+import { createRoutes } from '../utils/route.js';
+const V = (u: { id: string }) => loadViewer(u.id), few = { max: 30, perSec: 600 };
+
+const s = createRoutes('/stories'); export const storyRoutes = s.router;
+s.add('get', '/', 'Stories from you and people you follow', {}, async ({ user }) => stories.tray(await V(user)));
+s.add('post', '/', 'Add a story for 24 hours', { auth: 'verified', body: storyBody, status: 201, limit: { max: 40, perSec: 3600 } }, async ({ user, body }) => stories.addStory(user.id, body));
+s.add('delete', '/:id', 'Delete your story', {}, async ({ user, params }) => stories.removeStory(params.id!, user.id));
+s.add('post', '/:id/view', 'Mark a story as seen', {}, async ({ user, params }) => stories.see(params.id!, await V(user)));
+s.add('put', '/:id/reaction', 'React to a story', { auth: 'verified', body: z.object({ reaction: z.enum(STORY_REACTIONS).nullable() }) }, async ({ user, params, body }) => stories.see(params.id!, await V(user), body.reaction));
+s.add('post', '/:id/reply', 'Reply to a story in chat', { auth: 'verified', body: z.object({ text: z.string().trim().min(1).max(1000), clientId: z.string().min(8).max(64) }), limit: few }, async ({ user, params, body }) => stories.reply(params.id!, await V(user), body));
+s.add('get', '/:id/viewers', 'Who saw your story', {}, async ({ user, params }) => stories.viewers(params.id!, user.id));
+
+const c = createRoutes('/communities'); export const communityRoutes = c.router;
+const slug = z.object({ slug: z.string().trim().toLowerCase().min(3).max(30) }), member = slug.extend({ id: objectId });
+c.add('get', '/', 'Your communities and others to join', { query: z.object({ q: z.string().trim().max(60).default('') }) }, async ({ user, query }) => com.listCommunities(user.id, query.q));
+c.add('post', '/', 'Create a community', { auth: 'verified', body: communityBody, status: 201, limit: few }, async ({ user, body }) => com.createCommunity(user.id, body));
+c.add('get', '/:slug', 'One community', { params: slug }, async ({ user, params }) => com.getCommunity(params.slug, user.id));
+c.add('patch', '/:slug', 'Change name, description or rules', { params: slug, body: communityBody.pick({ name: true, description: true, rules: true }).partial() }, async ({ user, params, body }) => com.updateCommunity(params.slug, user.id, body));
+c.add('post', '/:slug/join', 'Join, or ask to join a private community', { auth: 'verified', params: slug, limit: few }, async ({ user, params }) => com.join(params.slug, user.id));
+c.add('delete', '/:slug/join', 'Leave', { params: slug }, async ({ user, params }) => com.leave(params.slug, user.id));
+c.add('get', '/:slug/posts', 'Posts in a community', { params: slug, query: pageQuery }, async ({ user, params, query }) => { const g = await com.getCommunity(params.slug, user.id); if (g.isPrivate && !g.role) throw forbidden('Join this community to see its posts', 'not_a_member'); const v = await V(user); return filteredFeed({ communityId: g.id, status: 'active', hidden: false, authorId: { $nin: [...v.blocked, ...v.muted] } }, query, v); });
+c.add('delete', '/:slug/posts/:id', 'Remove a post as moderator', { params: member }, async ({ user, params }) => com.removeCommunityPost(params.slug, user.id, params.id));
+c.add('get', '/:slug/members', 'Members, requests or bans', { params: slug, query: pageQuery.extend({ state: z.enum(['active', 'requested', 'banned']).default('active') }) }, async ({ user, params, query }) => com.members(params.slug, user.id, query.state, query));
+c.add('post', '/:slug/members/:id', 'Approve, remove, ban or promote someone', { params: member, body: z.object({ action: z.enum(['approve', 'remove', 'ban', 'unban', 'make_moderator', 'remove_moderator']) }) }, async ({ user, params, body }) => com.manage(params.slug, user.id, params.id, body.action));
+c.add('get', '/:slug/leaderboard', 'Most liked members in 30 days', { params: slug }, async ({ user, params }) => com.leaders(params.slug, user.id));
+
+const b = createRoutes('/battles'); export const battleRoutes = b.router;
+b.add('get', '/', 'Challenges, open battles and results', {}, async ({ user }) => battles.listBattles(await V(user)));
+b.add('post', '/', 'Challenge someone with one of your memes', { auth: 'verified', body: battleBody, status: 201, limit: few }, async ({ user, body }) => battles.challenge(await V(user), body));
+b.add('get', '/daily', 'Theme of the day and its best memes', {}, async ({ user }) => battles.daily(await V(user)));
+b.add('get', '/leaderboard', 'Most battle wins', {}, async () => battles.champions());
+b.add('post', '/:id/answer', 'Accept with a meme, or decline with null', { auth: 'verified', body: z.object({ postId: objectId.nullable() }) }, async ({ user, params, body }) => battles.answer(params.id!, await V(user), body.postId));
+b.add('post', '/:id/vote', 'Vote', { auth: 'verified', body: z.object({ choice: z.enum(['a', 'b']) }), limit: { max: 60, perSec: 600 } }, async ({ user, params, body }) => battles.vote(params.id!, await V(user), body.choice));
+
+const l = createRoutes('/playlists'); export const playlistRoutes = l.router;
+l.add('get', '/of/:username', 'Playlists on a profile', { params: z.object({ username }) }, async ({ user, params }) => { const p = await getProfile(params.username, await V(user)); return p.canView ? lists.listOf(p.id, user.id) : { items: [] }; });
+l.add('post', '/', 'Create a playlist', { auth: 'verified', body: z.object({ title: z.string().trim().min(1, 'Name the playlist').max(60), isPublic: z.boolean().default(true) }), status: 201, limit: few }, async ({ user, body }) => lists.create(user.id, body));
+l.add('get', '/history', 'Videos you watched', {}, async ({ user }) => lists.history(await V(user)));
+l.add('delete', '/history', 'Clear watch history', {}, async ({ user }) => lists.clearHistory(user.id));
+l.add('put', '/history/:postId', 'Remember where you stopped', { body: z.object({ positionMs: z.number().int().min(0).max(864e5) }) }, async ({ user, params, body }) => lists.watched(await V(user), params.postId!, body.positionMs));
+l.add('get', '/:id', 'One playlist', {}, async ({ user, params }) => lists.get(params.id!, await V(user)));
+l.add('delete', '/:id', 'Delete a playlist', {}, async ({ user, params }) => lists.remove(params.id!, user.id));
+l.add('put', '/:id/items/:postId', 'Add a video', {}, async ({ user, params }) => lists.setItem(params.id!, await V(user), params.postId!, true));
+l.add('delete', '/:id/items/:postId', 'Remove a video', {}, async ({ user, params }) => lists.setItem(params.id!, await V(user), params.postId!, false));

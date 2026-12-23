@@ -2,7 +2,7 @@ import { tmpdir } from 'node:os';
 import multer from 'multer';
 import { COUNTRIES, LIMITS, type PublicConfig } from '@vybex/shared';
 import { aiCaptionBody, aiChatBody, aiPostBody, aiRewriteBody, pageQuery, z } from '@vybex/validation';
-import { env, isProd } from '../config/env.js';
+import { env, isProd, list } from '../config/env.js';
 import { Media, Notification } from '../models/index.js';
 import * as ai from '../services/ai/index.js';
 import { provider } from '../services/ai/providers.js';
@@ -20,7 +20,7 @@ import { createRoutes } from '../utils/route.js';
 const m = createRoutes('/media');
 export const mediaRoutes = m.router;
 const upload = multer({ dest: tmpdir(), limits: { fileSize: LIMITS.videoBytes, files: 1, fields: 2 } });
-m.add('post', '/', 'Upload one image or video in the "file" field', { auth: 'verified', status: 201, multipart: true, limit: { max: 60, perSec: 600 }, pre: [upload.single('file')] }, async ({ user, req }) => { await requireFlag('uploads'); if (!req.file) throw badRequest('Choose a file first'); return ingest(user.id, req.file.path); });
+m.add('post', '/', 'Upload one image or video in the "file" field', { auth: 'verified', status: 201, multipart: true, query: z.object({ purpose: z.enum(['post', 'chat', 'voice', 'story', 'snap']).default('post') }), limit: { max: 60, perSec: 600 }, pre: [upload.single('file')] }, async ({ user, req, query }) => { await requireFlag('uploads'); if (!req.file) throw badRequest('Choose a file first'); return ingest(user.id, req.file.path, query.purpose); });
 m.add('get', '/:id', 'Processing status of your upload', {}, async ({ user, params }) => { const x = await Media.findOne({ _id: params.id, ownerId: user.id }).lean(); if (!x) throw notFound(); return mediaDto(x); });
 
 const n = createRoutes('/notifications');
@@ -50,6 +50,6 @@ a.add('delete', '/chats/:id', 'Delete an AI conversation', {}, async ({ user, pa
 const c = createRoutes('/config');
 export const configRoutes = c.router;
 c.add('get', '/', 'What this server supports', { auth: 'none' }, async (): Promise<PublicConfig> => ({
-  isDevelopment: !isProd, auth: { ...socialEnabled, phone: false, emailDelivery: env.SMTP_URL ? 'smtp' : 'dev' },
+  isDevelopment: !isProd, auth: { ...socialEnabled, googleClientId: list(env.GOOGLE_CLIENT_IDS)[0] ?? null, phone: false, emailDelivery: env.SMTP_URL ? 'smtp' : 'dev' },
   ai: { enabled: Boolean(provider), provider: provider?.name ?? 'off', isMock: provider?.isMock ?? false }, push: env.EXPO_PUSH_ENABLED, features: await allFlags(),
 }));

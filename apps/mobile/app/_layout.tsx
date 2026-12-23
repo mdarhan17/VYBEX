@@ -35,7 +35,9 @@ function Shell() {
         <Stack.Screen name="(tabs)" /><Stack.Screen name="post/[id]" /><Stack.Screen name="user/[username]" /><Stack.Screen name="user/follows" /><Stack.Screen name="tag/[tag]" />
         <Stack.Screen name="messages/index" /><Stack.Screen name="messages/new" /><Stack.Screen name="messages/[id]" /><Stack.Screen name="notifications" /><Stack.Screen name="search" options={{ animation: 'fade' }} /><Stack.Screen name="ai" options={{ animation: 'slide_from_bottom' }} />
         <Stack.Screen name="create/post" options={{ animation: 'slide_from_bottom' }} /><Stack.Screen name="meme/templates" /><Stack.Screen name="meme/editor" options={{ gestureEnabled: false }} />
-        <Stack.Screen name="settings/index" /><Stack.Screen name="settings/profile" /><Stack.Screen name="settings/privacy" /><Stack.Screen name="settings/devices" /><Stack.Screen name="settings/restricted" />
+        <Stack.Screen name="settings/index" /><Stack.Screen name="settings/profile" /><Stack.Screen name="settings/privacy" /><Stack.Screen name="settings/devices" /><Stack.Screen name="settings/restricted" /><Stack.Screen name="settings/security" /><Stack.Screen name="settings/close-friends" />
+        <Stack.Screen name="create/story" options={{ animation: 'slide_from_bottom' }} /><Stack.Screen name="create/snap" options={{ animation: 'slide_from_bottom' }} /><Stack.Screen name="story/[id]" options={{ animation: 'fade' }} />
+        <Stack.Screen name="community/new" /><Stack.Screen name="community/[slug]" /><Stack.Screen name="community/members" /><Stack.Screen name="battle/index" /><Stack.Screen name="battle/pick" /><Stack.Screen name="chain/[id]" /><Stack.Screen name="playlist/[id]" /><Stack.Screen name="playlist/history" />
       </Stack.Protected>
     </Stack>
     <CreateSheet /><ToastHost />

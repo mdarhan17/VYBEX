@@ -2,7 +2,7 @@
 
 MongoDB with Mongoose. The schemas are in apps/server/src/models.
 
-## Collections in phase 1
+## Collections
 
 | Area | Collections |
 |---|---|
@@ -11,6 +11,10 @@ MongoDB with Mongoose. The schemas are in apps/server/src/models.
 | Content | posts, media, comments, reactions, bookmarks, hiddenposts, pollvotes, memetemplates |
 | Trends | engagements, hashtags, trendingtopics |
 | Chat | conversations, conversationmembers, messages |
+| Stories and snaps | stories, storyviews, closefriends, streaks. Snaps are messages with a flag. |
+| Communities | communities, communitymembers |
+| Memes | memebattles, memevotes. Chains are links between posts. |
+| Videos | subscriptions, playlists, playlistitems, watchhistories |
 | AI | aiconversations, aimessages, aiusages |
 | Operations | notifications, reports, moderationactions, auditlogs, featureflags |
 
@@ -18,8 +22,9 @@ MongoDB with Mongoose. The schemas are in apps/server/src/models.
 
 - **Posts, Shorts, Videos and Memes share one collection** with a `kind` field. Likes, comments, search and feeds then need one implementation instead of four.
 - **MessageReceipts and Groups are part of conversationmembers.** Each member stores the position they have read up to. One receipt per message per person would grow without limit in busy groups.
-- **Followers is called follows.** Friends and channel subscribers will be separate collections, as the brief asks.
-- Collections for phases 2 to 4 (stories, snaps, streaks, channels, playlists, battles, communities, payments and others) are not created yet. Empty schemas would look finished without being used.
+- **Followers is called follows.** Channel subscribers are a separate collection, as the brief asks. A friends list is not built yet.
+- **Channels are profiles.** Every account can post videos and have subscribers.
+- Collections for later phases, such as payments, are not created yet. Empty schemas would look finished without being used.
 
 ## Rules
 
@@ -40,4 +45,7 @@ MongoDB with Mongoose. The schemas are in apps/server/src/models.
 | AI usage counts | 180 days |
 | Audit log | 1 year |
 | Uploaded files that no post uses | 1 day |
+| Stories | 24 hours, then the file is deleted within minutes |
+| Snaps | 1 minute after opening, or 30 days if never opened |
+| Watch history | 180 days |
 | Deleted accounts | 30 days, then erased |

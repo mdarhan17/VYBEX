@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Linking from 'expo-linking';
 import { router } from 'expo-router';
-import { Ban, Ellipsis, Flag, Link2, Lock, Menu, MessageCircle, NotebookPen, Pencil, VolumeX } from 'lucide-react-native';
+import { Ban, Ellipsis, Flag, Link2, Lock, Menu, MessageCircle, NotebookPen, Pencil, Trophy, VolumeX } from 'lucide-react-native';
 import { type ReactNode, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -16,6 +16,7 @@ import { compact } from '@/utils/format';
 import { restrict, setFollow } from './actions';
 import { useMediaWidth } from './MediaView';
 import { PostList, usePosts } from './PostList';
+import { ChannelBar } from './Playlists';
 import { ReportSheet } from './ReportSheet';
 type Tab = 'posts' | 'memes' | 'shorts' | 'videos' | 'thoughts' | 'saved';
 export const useProfile = (u: string) => useQuery({ queryKey: ['profile', u], queryFn: () => api.get<Profile>(`/users/by-name/${encodeURIComponent(u)}`) });
@@ -38,9 +39,10 @@ export function ProfileView({ username, back }: { username: string; back?: React
         <Text className="font-sans text-[15px] text-muted">@{p.username}{p.followsYou ? '  follows you' : ''}</Text>
         {p.bio ? <Text className="mt-2.5 font-sans text-[15px] leading-[22px] text-text">{p.bio}</Text> : null}
         {p.links.map((l) => <Pressable key={l} accessibilityRole="link" onPress={() => void Linking.openURL(l)} className="mt-1.5 flex-row items-center gap-1.5"><Link2 size={15} color="#9F7BFF" /><Text numberOfLines={1} className="shrink font-semi text-sm text-link">{l.replace(/^https?:\/\//, '')}</Text></Pressable>)}
-        <View className="mt-1.5 flex-row gap-5"><Stat n={p.counts.posts} label="posts" /><Stat n={p.counts.followers} label="followers" onPress={follows('followers')} /><Stat n={p.counts.following} label="following" onPress={follows('following')} /></View>
+        <View className="mt-1.5 flex-row gap-5"><Stat n={p.counts.posts} label={p.counts.posts === 1 ? 'post' : 'posts'} /><Stat n={p.counts.followers} label={p.counts.followers === 1 ? 'follower' : 'followers'} onPress={follows('followers')} /><Stat n={p.counts.following} label="following" onPress={follows('following')} /></View><View className="flex-row flex-wrap items-center gap-x-5">{p.counts.subscribers > 0 && <Stat n={p.counts.subscribers} label={p.counts.subscribers === 1 ? 'subscriber' : 'subscribers'} />}{p.counts.wins > 0 && <View className="min-h-11 flex-row items-center gap-1.5"><Trophy size={16} color="#FFD34E" /><Text className="font-semi text-[15px] text-text">{p.counts.wins} battle {p.counts.wins === 1 ? 'win' : 'wins'}</Text></View>}</View>
       </View>
       {p.canView && <View className="border-b border-line"><Tabs<Tab> items={[{ key: 'posts', label: 'Posts' }, { key: 'memes', label: 'Memes' }, { key: 'shorts', label: 'Shorts' }, { key: 'videos', label: 'Videos' }, { key: 'thoughts', label: 'Thoughts' }, ...(p.isMe ? [{ key: 'saved' as const, label: 'Saved' }] : [])]} value={tab} onChange={setTab} /></View>}
+      {p.canView && tab === 'videos' && <ChannelBar profile={p} onChange={() => void pq.refetch()} />}
     </View>
   );
   const name = p.isMe ? 'you' : p.displayName;

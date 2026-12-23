@@ -4,7 +4,7 @@ const DAY = 86400;
 const user = { type: Types.ObjectId, ref: 'Profile', required: true };
 const notificationSchema = new Schema({
   userId: user, actorId: { type: Types.ObjectId, ref: 'Profile', default: null },
-  type: { type: String, enum: ['like', 'comment', 'reply', 'mention', 'follow', 'follow_request', 'follow_accepted', 'repost', 'quote', 'system'], required: true },
+  type: { type: String, enum: ['like', 'comment', 'reply', 'mention', 'follow', 'follow_request', 'follow_accepted', 'repost', 'quote', 'system', 'remix', 'battle', 'community', 'subscribe'], required: true },
   postId: { type: Types.ObjectId, ref: 'Post', default: null }, text: { type: String, default: null }, readAt: { type: Date, default: null }, dedupeKey: { type: String },
 }, { timestamps: true });
 notificationSchema.index({ userId: 1, _id: -1 });
@@ -17,7 +17,7 @@ const reportSchema = new Schema({
   reporterId: user, targetType: { type: String, enum: ['user', 'post', 'comment', 'message'], required: true }, targetId: { type: Types.ObjectId, required: true },
   targetUserId: { type: Types.ObjectId, ref: 'Profile', required: true }, reason: { type: String, enum: REPORT_REASONS, required: true }, details: { type: String, default: '' },
   /** Text of the reported item at report time. This is the only way message text reaches moderators. */
-  snapshot: { type: String, default: '' }, status: { type: String, enum: ['open', 'actioned', 'dismissed'], default: 'open' },
+  snapshot: { type: String, default: '' }, mediaId: { type: Types.ObjectId, ref: 'Media', default: null }, status: { type: String, enum: ['open', 'actioned', 'dismissed'], default: 'open' },
 }, { timestamps: true });
 reportSchema.index({ reporterId: 1, targetType: 1, targetId: 1 }, { unique: true, partialFilterExpression: { status: 'open' } });
 reportSchema.index({ status: 1, _id: -1 }); reportSchema.index({ targetId: 1 });

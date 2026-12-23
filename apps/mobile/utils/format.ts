@@ -5,3 +5,5 @@ export const duration = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math
 export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 export const uid = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
 export const count = (n: number, one: string, many = `${one}s`) => `${compact(n)} ${n === 1 ? one : many}`;
+/** Adds the dashes while someone types a date. */
+export const typeDate = (t: string, old: string) => { if (t.length < old.length) return t; const d = t.replace(/\D/g, '').slice(0, 8); return [d.slice(0, 4), d.slice(4, 6), d.slice(6, 8)].filter(Boolean).join('-'); };

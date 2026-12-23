@@ -1,6 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { io, type Socket } from 'socket.io-client';
-import { boot, shutdown, signup, text, url, type TestUser } from './helpers.js';
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { Media } from '../src/models/index.js';
+import { boot, png, shutdown, signup, text, uploadFile, url, type TestUser } from './helpers.js';
 let a: TestUser, b: TestUser, x: TestUser; const open: Socket[] = [];
 const join = (u: TestUser) => new Promise<Socket>((ok, no) => { const s = io(url, { auth: { token: u.token }, transports: ['websocket'], forceNew: true, reconnection: false }); open.push(s); s.on('connect', () => setTimeout(() => ok(s), 250)); s.on('connect_error', no); });
 const next = <T>(s: Socket, ev: string, ms = 4000) => new Promise<T>((ok, no) => { const t = setTimeout(() => no(new Error(`no ${ev}`)), ms); s.once(ev, (v: T) => { clearTimeout(t); ok(v); }); });
@@ -38,6 +41,28 @@ describe('chat', () => {
   it('shows a shared post only to members who may see it', async () => {
     const p = await signup('pvt'); await p.as('patch', '/users/me', { isPrivate: true }); await a.as('post', `/users/${p.id}/follow`); await p.as('post', `/users/me/follow-requests/${a.id}`); const post = (await p.as('post', '/posts', text('followers only'))).body;
     const c = (await a.as('post', '/conversations', { memberIds: [b.id] })).body; const sb = await join(b); const got = next<{ sharedPost: unknown }>(sb, 'message:new'); const sent = await a.as('post', `/conversations/${c.id}/messages`, say('look', { sharedPostId: post.id })); expect(sent.body.sharedPost.id).toBe(post.id); expect((await got).sharedPost).toBeNull();
+  });
+  it('sends photos through signed links and removes the file with the message', async () => {
+    const c = (await a.as('post', '/conversations', { memberIds: [b.id] })).body, up = (await uploadFile(a, await png(), 'a.jpg', 'chat')).body; expect(up.url).toMatch(/^\/api\/chat-media\//);
+    expect((await a.as('post', '/posts', { kind: 'image', mediaIds: [up.id] })).body.error.code).toBe('media_missing'); expect((await b.as('post', `/conversations/${c.id}/messages`, say('', { mediaId: up.id }))).body.error.code).toBe('media_missing');
+    const pub = (await uploadFile(a, await png())).body; expect((await a.as('post', `/conversations/${c.id}/messages`, say('', { mediaId: pub.id }))).status).toBe(400);
+    const sb = await join(b), got = next<{ photo: { url: string; thumbUrl: string } }>(sb, 'message:new'), m = await a.as('post', `/conversations/${c.id}/messages`, say('', { mediaId: up.id })); expect(m.status).toBe(201); const photo = (await got).photo;
+    const ok = await fetch(url + photo.url); expect(ok.status).toBe(200); expect(ok.headers.get('content-type')).toBe('image/webp'); expect((await ok.arrayBuffer()).byteLength).toBeGreaterThan(50);
+    expect((await fetch(url + photo.url.split('?')[0])).status).toBe(403); expect((await fetch(url + photo.url.replace('/full', '/thumb'))).status).toBe(403); expect((await fetch(url + photo.url.replace(/e=\d+/, 'e=1'))).status).toBe(403); expect((await fetch(url + photo.url.replace(/e=\d+/, 'e=99999999999'))).status).toBe(403);
+    const root = resolve('storage-test'), key = (await Media.findById(up.id).lean())!.keys[0]!; expect(existsSync(resolve(root, key))).toBe(true);
+    for (const p of [`/media/${key}`, `/media/u/../${key}`, `/media/u/%2e%2e/${key}`, `/media/u/..%2f${key}`]) expect((await fetch(url + p)).status).not.toBe(200);
+    expect((await b.as('get', '/conversations')).body.items.find((i: { id: string }) => i.id === c.id).lastMessage.photo.id).toBe(up.id);
+    await a.as('delete', `/conversations/messages/${m.body.id}`); expect((await fetch(url + photo.url)).status).toBe(404); expect(existsSync(resolve(root, key))).toBe(false);
+  });
+  it('keeps photos from strangers out until they are accepted', async () => {
+    const s = await signup('snapper'), c = (await s.as('post', '/conversations', { memberIds: [a.id] })).body, up = (await uploadFile(s, await png(), 'a.jpg', 'chat')).body; expect((await s.as('post', `/conversations/${c.id}/messages`, say('', { mediaId: up.id }))).body.error.code).toBe('photos_after_accept');
+    const g = (await s.as('post', '/conversations', { memberIds: [a.id, b.id], title: 'Ads' })).body; expect((await s.as('post', `/conversations/${g.id}/messages`, say('', { mediaId: up.id }))).status).toBe(201);
+    expect((await a.as('get', `/conversations/${g.id}/messages`)).body.items[0].photo).toBeNull(); expect((await a.as('get', '/conversations?box=requests')).body.items.find((i: { id: string }) => i.id === g.id).lastMessage.photo).toBeNull(); await a.as('post', `/conversations/${g.id}/accept`); expect((await a.as('get', `/conversations/${g.id}/messages`)).body.items[0].photo.id).toBe(up.id);
+  });
+  it('keeps a reported photo until a moderator decides', async () => {
+    const mod = await signup('photomod', { role: 'moderator' }), c = (await a.as('post', '/conversations', { memberIds: [b.id] })).body, up = (await uploadFile(a, await png(), 'a.jpg', 'chat')).body, m = (await a.as('post', `/conversations/${c.id}/messages`, say('', { mediaId: up.id }))).body;
+    await b.as('post', '/reports', { targetType: 'message', targetId: m.id, reason: 'nudity' }); await a.as('delete', `/conversations/messages/${m.id}`); const r = (await mod.as('get', '/admin/reports')).body.items.find((x: { targetId: string }) => x.targetId === m.id); expect((await fetch(url + r.photoUrl)).status).toBe(200);
+    await mod.as('post', '/admin/reports/resolve', { targetType: 'message', targetId: m.id, action: 'dismiss' }); expect((await fetch(url + r.photoUrl)).status).toBe(404);
   });
   it('runs groups and keeps an admin when one leaves', async () => { const g = (await a.as('post', '/conversations', { memberIds: [b.id, x.id], title: 'Trio' })).body; expect(g.members).toHaveLength(3); await b.as('post', `/conversations/${g.id}/messages`, say('yo')); await a.as('delete', `/conversations/${g.id}`); const after = (await b.as('get', `/conversations/${g.id}`)).body; expect(after.members).toHaveLength(2); expect(after.members.some((m: { role: string }) => m.role === 'admin')).toBe(true); expect((await a.as('get', `/conversations/${g.id}`)).status).toBe(404); });
   it('drops the socket when the session ends', async () => { const s = await join(b); const gone = next(s, 'disconnect'); await b.as('post', '/auth/logout'); await gone; });

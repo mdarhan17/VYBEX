@@ -68,15 +68,16 @@ export const api = {
 };
 export const qs = (o: Record<string, string | number | null | undefined>) => { const s = Object.entries(o).filter(([, v]) => v !== null && v !== undefined && v !== '').map(([k, v]) => `${k}=${encodeURIComponent(v!)}`).join('&'); return s ? `?${s}` : ''; };
 
-export interface LocalFile { uri: string; name: string; mime: string; type: 'image' | 'video'; width: number; height: number; durationMs?: number | null }
+export interface LocalFile { uri: string; name: string; mime: string; type: 'image' | 'video' | 'audio'; width: number; height: number; durationMs?: number | null }
+export type Purpose = 'post' | 'chat' | 'voice' | 'story' | 'snap';
 /** XMLHttpRequest reports upload progress, which fetch does not. */
-export async function upload(file: LocalFile, onProgress?: (p: number) => void): Promise<Media> {
+export async function upload(file: LocalFile, onProgress?: (p: number) => void, purpose: Purpose = 'post'): Promise<Media> {
   const form = new FormData();
   if (Platform.OS === 'web') form.append('file', await (await fetch(file.uri)).blob(), file.name);
   else form.append('file', { uri: file.uri, name: file.name, type: file.mime } as unknown as Blob);
   const send = () => new Promise<Media>((ok, no) => {
     const x = new XMLHttpRequest();
-    x.open('POST', `${API}/api/media`); x.setRequestHeader('Authorization', `Bearer ${tokens?.accessToken}`); x.timeout = 10 * 60_000;
+    x.open('POST', `${API}/api/media?purpose=${purpose}`); x.setRequestHeader('Authorization', `Bearer ${tokens?.accessToken}`); x.timeout = 10 * 60_000;
     x.upload.onprogress = (e) => { if (e.lengthComputable) onProgress?.(e.loaded / e.total); };
     x.onload = () => { let d: unknown = null; try { d = JSON.parse(x.responseText); } catch { /* handled below */ } const e = (d as ApiErrorBody | null)?.error; if (x.status === 201) ok(d as Media); else no(new ApiError(x.status, e?.code ?? 'error', e?.message ?? 'Upload failed. Try again.')); };
     x.onerror = x.ontimeout = () => no(new ApiError(0, 'offline', 'The upload stopped. Check your internet and try again.'));

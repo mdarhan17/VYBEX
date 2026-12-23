@@ -30,8 +30,10 @@ Settings that production needs:
 | TRUST_PROXY | Number of proxies in front of the server, usually 1. Rate limits are wrong without it. |
 | AI_PROVIDER | A real provider, or off. The server refuses to start with mock. |
 
+- In the S3 bucket, make only the folder `u/` public. Chat photos are in `p/` and must stay private: the server hands them out itself.
 - Put an HTTPS proxy with WebSocket support in front of port 4000.
 - To run more than one server, set RUN_WORKER=false on them and start jobs separately with `node dist/worker.js`. Socket.IO already shares events through Redis. Clients use WebSocket only, so sticky sessions are not needed.
+- Never change CODE_SECRET after launch. Two-factor secrets are encrypted with it, so people would be locked out except for their backup codes.
 - Back up MongoDB, and test restoring it.
 
 To make the first admin, register in the app, then run in mongosh:

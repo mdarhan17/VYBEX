@@ -16,7 +16,7 @@ async function baseFilter(v: Viewer): Promise<Filter> {
   const hidden = v.id ? await HiddenPost.find({ userId: v.id }, 'postId').lean() : [];
   return { ...LIVE, repostOf: null, authorId: { $nin: [...v.blocked, ...v.muted].map(oid) }, ...(hidden.length ? { _id: { $nin: hidden.map((h) => h.postId) } } : {}) };
 }
-const audience = (v: Viewer): Filter => ({ $or: [{ audience: 'public' }, { authorId: { $in: [...v.following, ...(v.id ? [v.id] : [])].map(oid) } }] });
+const audience = (v: Viewer): Filter => ({ $or: [{ audience: 'public' }, { audience: 'community', communityId: { $in: [...v.communities].map(oid) } }, { audience: 'followers', authorId: { $in: [...v.following, ...(v.id ? [v.id] : [])].map(oid) } }] });
 
 /**
  * Ranked feeds save their order for 15 minutes, so scrolling never repeats or skips posts while scores change.

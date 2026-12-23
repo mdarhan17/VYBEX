@@ -4,13 +4,18 @@ const DAY = 86400;
 const ref = (name: string, required = true) => ({ type: Types.ObjectId, ref: name, required });
 
 const mediaSchema = new Schema({
-  ownerId: ref('User'), type: { type: String, enum: ['image', 'video'], required: true },
+  ownerId: ref('User'), type: { type: String, enum: ['image', 'video', 'audio'], required: true },
   status: { type: String, enum: ['processing', 'ready', 'failed'], default: 'ready' },
   url: { type: String, default: null }, thumbUrl: { type: String, default: null }, keys: { type: [String], default: [] },
   tempPath: { type: String, default: null }, width: { type: Number, default: 0 }, height: { type: Number, default: 0 },
   durationMs: { type: Number, default: null }, bytes: { type: Number, default: 0 }, inUse: { type: Boolean, default: false },
+  /** Chat photos. Reached only through signed links that expire. */
+  isPrivate: { type: Boolean, default: false },
+  /** After this moment the server refuses the file, even with a valid link. The cleanup job then deletes it. */
+  expiresAt: { type: Date, default: null },
 }, { timestamps: true });
 mediaSchema.index({ ownerId: 1, _id: -1 });
+mediaSchema.index({ expiresAt: 1 });
 mediaSchema.index({ inUse: 1, createdAt: 1 });
 export const Media = model('Media', mediaSchema);
 
@@ -25,9 +30,11 @@ const postSchema = new Schema({
   altText: { type: String, default: null }, topics: { type: [{ type: String, enum: INTERESTS }], default: [] },
   memeCategory: { type: String, enum: [...MEME_CATEGORIES, null], default: null },
   hashtags: { type: [String], default: [] }, country: { type: String, default: null },
-  visibility: { type: String, enum: VISIBILITIES, default: 'public' }, audience: { type: String, enum: VISIBILITIES, default: 'public' },
+  visibility: { type: String, enum: VISIBILITIES, default: 'public' }, audience: { type: String, enum: [...VISIBILITIES, 'community'], default: 'public' },
   status: { type: String, enum: ['active', 'processing', 'failed', 'removed'], default: 'active' }, hidden: { type: Boolean, default: false },
-  aiAssisted: { type: Boolean, default: false }, quoteOf: ref('Post', false), repostOf: ref('Post', false),
+  aiAssisted: { type: Boolean, default: false }, quoteOf: ref('Post', false), title: { type: String, default: null }, thread: { type: [String], default: [] }, communityId: ref('Community', false),
+  remixOf: ref('Post', false), remixRoot: ref('Post', false), allowRemix: { type: Boolean, default: true }, remixes: { type: Number, default: 0 },
+  repostOf: ref('Post', false),
   poll: { type: new Schema({ options: [new Schema({ text: String, votes: { type: Number, default: 0 } })], endsAt: Date }, { _id: false }), default: null },
   counts: {
     likes: { type: Number, default: 0 }, comments: { type: Number, default: 0 }, reposts: { type: Number, default: 0 },
@@ -39,6 +46,8 @@ postSchema.index({ authorId: 1, _id: -1 });
 postSchema.index({ status: 1, hidden: 1, audience: 1, kind: 1, _id: -1 });
 postSchema.index({ hashtags: 1, _id: -1 });
 postSchema.index({ mediaIds: 1 });
+postSchema.index({ communityId: 1, _id: -1 }, { sparse: true });
+postSchema.index({ remixRoot: 1, _id: 1 }, { sparse: true });
 postSchema.index({ quoteOf: 1 }, { sparse: true });
 postSchema.index({ authorId: 1, repostOf: 1 }, { unique: true, partialFilterExpression: { repostOf: { $type: 'objectId' } } });
 postSchema.index({ repostOf: 1 }, { sparse: true });

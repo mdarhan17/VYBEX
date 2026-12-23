@@ -62,6 +62,31 @@ Without SMTP_URL, verification codes appear in the app and in the server log. Th
 2. Add your Firebase (Android) and Apple push credentials with `npx eas-cli credentials`.
 3. Set `EXPO_PUSH_ENABLED=true` in .env, then use a development build on a real phone.
 
-## Google and Apple sign-in
+## Google sign-in
 
-The server checks ID tokens at /api/auth/google and /api/auth/apple once GOOGLE_CLIENT_IDS or APPLE_CLIENT_IDS is set. The buttons in the app are disabled, because the native sign-in screens still have to be added.
+1. Open [Google Cloud Console](https://console.cloud.google.com), create a project and set up the consent screen under Google Auth Platform.
+2. Create an OAuth client of type **Web application**. Under authorized JavaScript origins add `http://localhost` and `http://localhost:8081`.
+3. Put its client ID in .env and restart the server:
+
+```
+GOOGLE_CLIENT_IDS=your-web-client-id.apps.googleusercontent.com
+```
+
+The Google button now works in the browser preview.
+
+4. **Android:** create a second OAuth client of type Android, with the package name from app.json and the SHA-1 of your signing key. For development builds, find it with:
+
+```powershell
+cd apps/mobile/android
+./gradlew signingReport
+```
+
+You do not need to copy this second ID anywhere. Then build the app again with `npm run android -w @vybex/mobile`, because sign-in adds native code.
+
+5. **iPhone:** create an OAuth client of type iOS and set GOOGLE_IOS_CLIENT_ID to its ID in the environment that builds the app.
+
+The web client ID must stay first in GOOGLE_CLIENT_IDS. The app reads it from the server.
+
+## Apple sign-in
+
+The server checks tokens at /api/auth/apple once APPLE_CLIENT_IDS is set. The button in the app is disabled, because the native screen is not built.

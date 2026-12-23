@@ -2,7 +2,7 @@
 
 Chat. Create. Connect. Go Viral.
 
-A meme-first social app: React Native (Expo) app, Node.js API and React admin panel in one repository. **Phase 1 is built.** Phases 2 to 4 are not: see [PROGRESS.md](PROGRESS.md) for exactly what works.
+A meme-first social app: React Native (Expo) app, Node.js API and React admin panel in one repository. **Phase 1 and the main Phase 2 features are built.** Phases 3 and 4 are not: see [PROGRESS.md](PROGRESS.md) for exactly what works.
 
 | Folder | What it is |
 |---|---|
